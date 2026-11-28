@@ -4,7 +4,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nova_domain::ParamValue;
-use nova_domain::ports::ReportRepository;
+use nova_domain::barcode::{EncodeErrorCode, EncodeRequest};
+use nova_domain::ports::{BarcodeEncoder, ReportRepository};
 use nova_domain::report::{ReportDefinition, ValidationIssue};
 use nova_engine::expression::FormulaEngine;
 
@@ -13,11 +14,18 @@ use crate::AppResult;
 #[derive(Clone)]
 pub struct DocumentService {
     repository: Arc<dyn ReportRepository>,
+    barcodes: Option<Arc<dyn BarcodeEncoder>>,
 }
 
 impl DocumentService {
     pub fn new(repository: Arc<dyn ReportRepository>) -> Self {
-        Self { repository }
+        Self { repository, barcodes: None }
+    }
+
+    /// Com codificador: valida simbologia existente e valores fixos em tempo de design (RF-BC-VAL-01/03).
+    pub fn with_barcodes(mut self, encoder: Arc<dyn BarcodeEncoder>) -> Self {
+        self.barcodes = Some(encoder);
+        self
     }
 
     pub fn new_report(&self, title: &str) -> ReportDefinition {
@@ -41,6 +49,7 @@ impl DocumentService {
     pub fn validate(&self, def: &ReportDefinition) -> Vec<ValidationIssue> {
         use nova_domain::report::{ElementKind, Severity};
         let mut issues = def.validate();
+        let mut barcode_checks = Vec::new();
         let engine = FormulaEngine::new(&std::collections::HashMap::<String, ParamValue>::new(), "");
         let mut check = |path: String, expr: &str| {
             if let Err(e) = engine.check(expr) {
@@ -76,11 +85,52 @@ impl DocumentService {
                             }
                         }
                     }
+                    ElementKind::Barcode(bc) => {
+                        for (sub, expr) in bc.expressions() {
+                            check(format!("{p}.{sub}"), expr);
+                        }
+                        barcode_checks.push((p.clone(), bc.clone()));
+                    }
                     _ => {}
                 }
             }
         }
+        issues.extend(self.validate_barcodes(&barcode_checks));
         issues
+    }
+
+    /// Simbologia ausente vira aviso (o relatório abre com placeholder, RF-BC-MISS-01);
+    /// valor fixo que o motor recusa vira erro com a mensagem e a posição do motor.
+    fn validate_barcodes(&self, items: &[(String, nova_domain::report::BarcodeSpec)]) -> Vec<ValidationIssue> {
+        use nova_domain::report::{Severity, ValueKind};
+        let mut out = Vec::new();
+        let Some(encoder) = &self.barcodes else { return out };
+        let available = encoder.symbologies();
+        for (path, bc) in items {
+            let sym = &bc.symbology;
+            if !available.iter().any(|d| d.extension == sym.extension && d.id == sym.id) {
+                out.push(ValidationIssue {
+                    severity: Severity::Warning,
+                    path: path.clone(),
+                    message: format!("simbologia `{}` da extensão `{}` indisponível: será exibido um placeholder", sym.id, sym.extension),
+                });
+                continue;
+            }
+            if bc.value_kind != ValueKind::Text || bc.value.is_empty() {
+                continue;
+            }
+            let req = EncodeRequest {
+                extension: sym.extension.clone(),
+                symbology: sym.id.clone(),
+                data: bc.value.as_bytes().to_vec(),
+                options: bc.options.clone(),
+            };
+            if let Err(e) = encoder.encode(&req) {
+                let severity = if e.code == EncodeErrorCode::ExtensionUnavailable { Severity::Warning } else { Severity::Error };
+                out.push(ValidationIssue { severity, path: format!("{path}.value"), message: e.to_string() });
+            }
+        }
+        out
     }
 
     pub fn check_expression(&self, expr: &str) -> Result<(), String> {

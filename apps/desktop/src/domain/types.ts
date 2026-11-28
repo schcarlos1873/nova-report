@@ -90,7 +90,23 @@ export type ElementKind =
       headerBackground?: string;
       zebraBackground?: string;
     }
-  | ({ type: 'matrix' } & MatrixSpec);
+  | ({ type: 'matrix' } & MatrixSpec)
+  | ({ type: 'barcode' } & BarcodeSpec);
+
+/** Elemento Barcode do `.nrep` (docs/barcode/SRS.md §5.1). Edição completa na fase 6. */
+export interface BarcodeSpec {
+  symbology: { extension: string; id: string; minVersion?: string; profile?: string | null };
+  valueKind?: 'text' | 'expression';
+  value: string;
+  options?: Record<string, unknown>;
+  size?: { mode?: 'xdim' | 'fit' | 'stretch'; xdim?: number };
+  rotation?: 0 | 90 | 180 | 270;
+  layout?: { kind: 'linear' } | { kind: 'circular'; innerRadius: number; outerRadius: number; startAngle?: number };
+  hrt?: { show?: boolean; position?: 'below' | 'above'; text?: string; fontFamily?: string; fontSize?: number };
+  foreground?: string;
+  background?: string;
+  render?: 'vector' | 'font';
+}
 
 export type ElementType = ElementKind['type'];
 
@@ -324,5 +340,64 @@ export type ExportFormat = 'pdf' | 'xlsx' | 'csv' | 'typst';
 export interface AppInfo {
   version: string;
   fonts: string[];
+  /** Família e origem ("embutida", "sistema", "projeto", "usuário", "extensão <id>"). */
+  fontCatalog?: FontFamilyEntry[];
   drivers: DriverDescriptor[];
+}
+
+export interface FontFamilyEntry {
+  family: string;
+  origin: string;
+}
+
+// ---- extensões (docs/barcode/SRS.md §5.4) ----
+export type ExtensionState = 'active' | 'disabled' | 'blocked' | 'error' | 'shadowed';
+export type ExtensionOrigin = 'explicit' | 'project' | 'user' | 'builtin';
+export type SymbologyCategory = 'linear' | 'matrix' | 'stacked' | 'composite' | 'postal';
+
+export interface ExtensionDiagnostic {
+  severity: 'error' | 'warning';
+  message: string;
+  file?: string;
+}
+
+export interface SymbologyDescriptor {
+  extension: string;
+  id: string;
+  label: string;
+  category: SymbologyCategory;
+  standard?: string;
+  aliases?: string[];
+  minXdim?: number;
+  supportsCircular: boolean;
+  supportsHrt: boolean;
+  experimental: boolean;
+}
+
+export interface ExtensionInfo {
+  id: string;
+  displayName: string;
+  version: string;
+  publisher: string;
+  license: string;
+  kind: string;
+  description?: string;
+  origin: ExtensionOrigin;
+  location: string;
+  state: ExtensionState;
+  integrity?: string;
+  diagnostics: ExtensionDiagnostic[];
+  symbologies: SymbologyDescriptor[];
+  fonts: { path: string; family: string; license?: string }[];
+}
+
+export interface ExtensionsSnapshot {
+  extensions: ExtensionInfo[];
+  warnings: string[];
+  searchDirs: string[];
+}
+
+export interface ExtensionValidationReport {
+  valid: boolean;
+  extension: ExtensionInfo;
 }

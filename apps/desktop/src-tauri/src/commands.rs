@@ -9,6 +9,8 @@ use nova_application::{AppError, ExportFormat, ParameterValues, PreviewResult, Q
 use nova_connectors::diag;
 use nova_domain::connection::{ConnectionProfile, DatabaseTree};
 use nova_domain::report::{ReportDefinition, ValidationIssue};
+use nova_engine::render::FontFamilyEntry;
+use nova_extensions::{EnvironmentOptions, ExtensionInfo, ExtensionRegistry, ExtensionSettings, ValidationReport};
 use serde::Serialize;
 use tauri::State;
 
@@ -32,12 +34,87 @@ fn with_source(mut report: ReportDefinition, report_path: &Option<String>) -> Re
 pub struct AppInfo {
     version: &'static str,
     fonts: Vec<String>,
+    /// Família e origem (embutida, sistema, projeto, usuário, extensão) para o seletor.
+    font_catalog: Vec<FontFamilyEntry>,
     drivers: Vec<DriverDescriptor>,
 }
 
 #[tauri::command]
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
-    AppInfo { version: env!("CARGO_PKG_VERSION"), fonts: state.fonts.families(), drivers: state.connections.drivers() }
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        fonts: state.fonts.families(),
+        font_catalog: state.fonts.catalog().to_vec(),
+        drivers: state.connections.drivers(),
+    }
+}
+
+// ---- extensões (SRS §5.4) ------------------------------------------------------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionsSnapshot {
+    extensions: Vec<ExtensionInfo>,
+    /// Avisos da carga (configuração ilegível, fontes duplicadas ou sem licença).
+    warnings: Vec<String>,
+    /// Pastas consultadas, na ordem de precedência.
+    search_dirs: Vec<String>,
+}
+
+fn snapshot(state: &AppState) -> ExtensionsSnapshot {
+    let project = state.extension_project.lock().expect("lock").clone();
+    let search_dirs = nova_extensions::paths::search_roots("extensions", &[], project.as_deref(), true)
+        .into_iter()
+        .map(|r| format!("{} ({})", r.dir.display(), r.origin.label()))
+        .chain(std::iter::once("(embutidas)".to_string()))
+        .collect();
+    ExtensionsSnapshot {
+        extensions: state.extensions.current().infos(),
+        warnings: state.extension_warnings.read().expect("lock").clone(),
+        search_dirs,
+    }
+}
+
+/// Recarrega com a mesma composição da CLI. As fontes novas exigem reiniciar o app
+/// (o compilador mantém o catálogo carregado na inicialização).
+fn reload(state: &AppState) {
+    let project = state.extension_project.lock().expect("lock").clone();
+    let env = nova_extensions::load_environment(
+        &EnvironmentOptions { explicit_dirs: Vec::new(), project_dir: project, include_user: true },
+        env!("CARGO_PKG_VERSION"),
+    );
+    state.extensions.replace(env.registry);
+    *state.extension_warnings.write().expect("lock") = env.warnings;
+}
+
+#[tauri::command]
+pub fn list_extensions(state: State<'_, AppState>) -> ExtensionsSnapshot {
+    snapshot(&state)
+}
+
+/// Recarrega as pastas; `report_path` inclui `<pasta do .nrep>/extensions`.
+#[tauri::command]
+pub fn reload_extensions(state: State<'_, AppState>, report_path: Option<String>) -> ExtensionsSnapshot {
+    *state.extension_project.lock().expect("lock") = base_dir(&report_path);
+    reload(&state);
+    snapshot(&state)
+}
+
+/// Ativa ou desativa por estação (fora do `.nrep`, RF-BC-EXT-03). Mesmo arquivo usado pela CLI.
+#[tauri::command]
+pub fn set_extension_enabled(state: State<'_, AppState>, id: String, enabled: bool) -> CmdResult<ExtensionsSnapshot> {
+    let path = nova_extensions::paths::settings_path()
+        .ok_or_else(|| AppError::Invalid("pasta de dados do usuário indisponível".into()))?;
+    let (mut settings, _) = ExtensionSettings::load(&path);
+    settings.set_enabled(&id, enabled);
+    settings.save(&path).map_err(|e| AppError::Invalid(format!("{}: {e}", path.display())))?;
+    reload(&state);
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+pub fn validate_extension(path: String) -> ValidationReport {
+    ExtensionRegistry::validate_dir(Path::new(&path), env!("CARGO_PKG_VERSION"))
 }
 
 #[derive(Serialize)]

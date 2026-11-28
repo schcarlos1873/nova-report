@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+pub use crate::layout::barcode::{BarcodeShape, BarcodeText};
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PageConfig {
     pub width_mm: f64,
@@ -72,6 +74,31 @@ pub enum RenderedElement {
         stroke_color_hex: String,
         fill_hex: Option<String>,
         radius_mm: f64,
+    },
+    /// Código de barras já geometrizado (formas em mm no quadro interno, antes da rotação).
+    Barcode {
+        x_mm: f64,
+        y_mm: f64,
+        width_mm: f64,
+        height_mm: f64,
+        rotation: u16,
+        inner_width_mm: f64,
+        inner_height_mm: f64,
+        foreground_hex: String,
+        background_hex: Option<String>,
+        shapes: Vec<BarcodeShape>,
+        texts: Vec<BarcodeText>,
+    },
+    /// Elemento que não pôde ser gerado (ex.: barcode inválido ou extensão ausente).
+    /// Aparece na página com a causa, sem abortar o relatório (RF-BC-VAL-02, RF-BC-MISS-02).
+    Placeholder {
+        x_mm: f64,
+        y_mm: f64,
+        width_mm: f64,
+        height_mm: f64,
+        message: String,
+        /// `true` = extensão ausente (âmbar); `false` = dado inválido (vermelho).
+        missing: bool,
     },
 }
 

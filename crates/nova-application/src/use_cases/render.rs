@@ -80,11 +80,18 @@ pub struct RenderService {
     resolver: ConnectionResolver,
     compiler: ReportCompiler,
     cache: Arc<Mutex<Option<CacheEntry>>>,
+    barcodes: Option<Arc<dyn nova_domain::ports::BarcodeEncoder>>,
 }
 
 impl RenderService {
     pub fn new(gateway: Arc<dyn ConnectorGateway>, resolver: ConnectionResolver, compiler: ReportCompiler) -> Self {
-        Self { gateway, resolver, compiler, cache: Arc::new(Mutex::new(None)) }
+        Self { gateway, resolver, compiler, cache: Arc::new(Mutex::new(None)), barcodes: None }
+    }
+
+    /// Codificador de barcodes usado no layout (extensões). Desktop e CLI injetam o mesmo.
+    pub fn with_barcodes(mut self, encoder: Arc<dyn nova_domain::ports::BarcodeEncoder>) -> Self {
+        self.barcodes = Some(encoder);
+        self
     }
 
     pub fn compiler(&self) -> &ReportCompiler {
@@ -194,7 +201,14 @@ impl RenderService {
         let (data, mut stats) = self.load_data(def, raw_params, base_dir.as_deref(), refresh).await?;
         let (def, data2) = (self.inline_url_images(def).await?, data.clone());
         let start = Instant::now();
-        let rendered = tokio::task::spawn_blocking(move || ReportProcessor::new(&def, &data2, base_dir.as_deref()).process())
+        let barcodes = self.barcodes.clone();
+        let rendered = tokio::task::spawn_blocking(move || {
+            let processor = ReportProcessor::new(&def, &data2, base_dir.as_deref());
+            match barcodes {
+                Some(b) => processor.with_barcodes(b).process(),
+                None => processor.process(),
+            }
+        })
             .await
             .map_err(|e| AppError::Join(e.to_string()))??;
         stats.layout_ms = start.elapsed().as_millis();

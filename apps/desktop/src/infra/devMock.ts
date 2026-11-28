@@ -53,6 +53,23 @@ export function installDevMock() {
             { id: 'postgres', name: 'PostgreSQL', tier: '1-nativo', defaultPort: 5432, fields: ['host', 'port', 'database', 'username', 'password', 'useTls', 'connectionString'], supportsIntrospection: true },
           ],
         };
+      case 'list_extensions':
+      case 'reload_extensions':
+      case 'set_extension_enabled':
+        return {
+          extensions: [
+            {
+              id: 'nova.test-binary', displayName: 'Codificador de teste (binário)', version: '1.0.0', publisher: 'nova',
+              license: 'MIT', kind: 'wasm-encoder', origin: 'project', location: './extensions/nova.test-binary-1.0.0',
+              state: 'active', diagnostics: [], fonts: [],
+              symbologies: [{ extension: 'nova.test-binary', id: 'binary', label: 'Binário (teste)', category: 'linear', supportsCircular: false, supportsHrt: false, experimental: true }],
+            },
+          ],
+          warnings: [],
+          searchDirs: ['./extensions (projeto)', '(embutidas)'],
+        };
+      case 'validate_extension':
+        return { valid: false, extension: { id: 'mock', displayName: 'mock', version: '', publisher: '', license: '', kind: '', origin: 'explicit', location: '', state: 'error', diagnostics: [{ severity: 'error', message: 'validação indisponível no modo navegador' }], symbologies: [], fonts: [] } };
       case 'list_connections':
         return [{ alias: 'ERP_LOCAL', provider: 'sqlite', path: 'vendas.db', useTls: false }];
       case 'new_report':

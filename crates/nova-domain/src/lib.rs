@@ -8,6 +8,7 @@
 //! * [`params`] — value object [`ParamValue`] e coerção tipada de parâmetros.
 //! * [`ports`] — contratos (traits) implementados pela infraestrutura.
 
+pub mod barcode;
 pub mod connection;
 pub mod error;
 pub mod params;

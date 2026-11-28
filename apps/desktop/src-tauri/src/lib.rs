@@ -11,7 +11,8 @@ use nova_application::{ConnectionService, DocumentService, RenderService};
 use nova_connectors::ConnectorRegistry;
 use nova_connectors::store::{FsReportRepository, JsonProfileRepository};
 use nova_connectors::vault::{CachedVault, OsKeyringVault};
-use nova_engine::render::{FontLibrary, ReportCompiler};
+use nova_engine::render::{ExtraFont, FontLibrary, ReportCompiler};
+use nova_extensions::EnvironmentOptions;
 use tauri::Manager;
 
 pub use state::AppState;
@@ -30,13 +31,27 @@ pub fn run() {
                 // Keychain lido uma vez por alias na sessão (senão o macOS pergunta a cada preview).
                 Arc::new(CachedVault::new(Arc::new(OsKeyringVault::new()))),
             );
+            // Extensões e fontes de `<dados do usuário>/NovaReport` + embutidas. As do projeto
+            // entram em `reload_extensions` ao abrir um `.nrep` (mesma composição da CLI).
+            let env = nova_extensions::load_environment(
+                &EnvironmentOptions { include_user: true, ..Default::default() },
+                env!("CARGO_PKG_VERSION"),
+            );
+            let extra = env.fonts.into_iter().map(|f| ExtraFont { origin: f.origin, name: f.name, data: f.data }).collect();
             // Fontes do sistema carregadas uma vez (fidelidade WYSIWYG entre designer e PDF).
-            let fonts = Arc::new(FontLibrary::load(true));
+            let fonts = Arc::new(FontLibrary::load_with(true, extra));
+            let mut warnings = env.warnings;
+            warnings.extend(fonts.warnings().iter().cloned());
+            let extensions = Arc::new(nova_extensions::SharedRegistry::new(env.registry));
             let state = AppState {
-                documents: DocumentService::new(Arc::new(FsReportRepository)),
-                render: RenderService::new(registry.clone(), resolver.clone(), ReportCompiler::new(fonts.clone())),
+                documents: DocumentService::new(Arc::new(FsReportRepository)).with_barcodes(extensions.clone()),
+                render: RenderService::new(registry.clone(), resolver.clone(), ReportCompiler::new(fonts.clone()))
+                    .with_barcodes(extensions.clone()),
                 connections: ConnectionService::new(registry, resolver),
                 fonts,
+                extensions,
+                extension_project: Default::default(),
+                extension_warnings: std::sync::RwLock::new(warnings),
                 pending_tests: Default::default(),
             };
             app.manage(state);
@@ -64,6 +79,10 @@ pub fn run() {
             commands::preview_report_query,
             commands::parameter_values,
             commands::read_file_data_uri,
+            commands::list_extensions,
+            commands::reload_extensions,
+            commands::set_extension_enabled,
+            commands::validate_extension,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o NovaReport Builder");

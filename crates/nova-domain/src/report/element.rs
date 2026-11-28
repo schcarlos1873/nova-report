@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::MatrixSpec;
+use super::{BarcodeSpec, MatrixSpec};
 
 /// Elemento posicionado dentro de uma banda. Coordenadas e dimensões em milímetros,
 /// relativas ao canto superior esquerdo da banda (dentro das margens da página).
@@ -61,6 +61,8 @@ pub enum ElementKind {
     Table(TableSpec),
     /// Matriz (cross-tab) com grupos dinâmicos de linha/coluna e totais.
     Matrix(MatrixSpec),
+    /// Código de barras codificado por uma extensão (docs/barcode/SRS.md §5.1).
+    Barcode(BarcodeSpec),
 }
 
 impl ElementKind {
@@ -86,6 +88,7 @@ impl ElementKind {
             ElementKind::Rectangle { .. } => "rectangle",
             ElementKind::Table(_) => "table",
             ElementKind::Matrix(_) => "matrix",
+            ElementKind::Barcode(_) => "barcode",
         }
     }
 }

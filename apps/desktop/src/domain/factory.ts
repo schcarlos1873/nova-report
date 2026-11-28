@@ -29,6 +29,7 @@ const PREFIX: Record<ElementType, string> = {
   rectangle: 'rct',
   table: 'tbl',
   matrix: 'mtx',
+  barcode: 'bc',
 };
 
 export function createElement(
@@ -72,6 +73,17 @@ export function createElement(
         width: 100,
         height: 20,
         style: { ...DEFAULT_STYLE, fontSize: 9 },
+      };
+      break;
+    case 'barcode':
+      el = {
+        ...base,
+        type,
+        symbology: { extension: 'nova.barcode-zint', id: 'code128' },
+        value: '0123456789',
+        foreground: '#000000',
+        width: 50,
+        height: 15,
       };
       break;
     case 'matrix':

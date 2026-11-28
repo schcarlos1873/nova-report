@@ -1,0 +1,25 @@
+[package]
+name = "nova-extensions"
+description = "NovaReport plug-and-play extensions: discovery, manifest, integrity, WASM sandbox (wasmi) and fonts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+nova-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+base64.workspace = true
+# Mesma versão que o typst-library 0.15.1 usa: nenhum runtime novo no binário (D-02).
+wasmi = { version = "1.1", default-features = false, features = ["std", "simd"] }
+ciborium = "0.2"
+sha2 = "0.10"
+semver = "1"
+dirs = "6"
+
+[dev-dependencies]
+wat = "1"
+# decodificador para os testes de ida e volta (regra 5 da skill)
+rxing = { version = "0.9", default-features = false, features = ["encoding_rs", "decoders", "full_barcode_format_support"] }

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://novareport.dev/schema/extension/v1.json",
+  "title": "Manifesto de extensão do Nova Report (extensionApi 1)",
+  "description": "Contrato do arquivo extension.json (docs/barcode/SRS.md §5.2). Regras que o JSON Schema não expressa (publisher = prefixo do id, compatibilidade semver com o host, integridade do arquivo) são conferidas pelo crate nova-extensions.",
+  "type": "object",
+  "required": ["id", "displayName", "version", "publisher", "license", "engines", "kind"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*$", "description": "publicador.nome" },
+    "displayName": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "publisher": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "license": { "type": "string", "minLength": 1, "description": "Expressão SPDX" },
+    "engines": {
+      "type": "object",
+      "required": ["novaReport", "extensionApi"],
+      "properties": {
+        "novaReport": { "type": "string", "description": "Faixa semver de versões do Nova Report suportadas" },
+        "extensionApi": { "const": "1" }
+      }
+    },
+    "kind": { "enum": ["wasm-encoder", "font-encoder", "font-pack"] },
+    "main": { "type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$", "description": "Caminho relativo do .wasm" },
+    "integrity": { "type": "string", "pattern": "^sha256-[A-Za-z0-9+/]{43}=$" },
+    "exports": {
+      "type": "object",
+      "properties": { "encode": { "type": "string", "minLength": 1, "default": "encode" } }
+    },
+    "capabilities": { "type": "array", "maxItems": 0, "description": "A API 1 não concede capacidades: sem rede, arquivos ou relógio" },
+    "contributes": {
+      "type": "object",
+      "properties": {
+        "symbologies": { "type": "array", "items": { "$ref": "#/$defs/symbology" } },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "family"],
+            "properties": {
+              "path": { "type": "string" },
+              "family": { "type": "string" },
+              "license": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "enum": ["wasm-encoder", "font-encoder"] } } },
+      "then": {
+        "required": ["main", "integrity", "contributes"],
+        "properties": { "contributes": { "required": ["symbologies"], "properties": { "symbologies": { "minItems": 1 } } } }
+      }
+    }
+  ],
+  "$defs": {
+    "symbology": {
+      "type": "object",
+      "required": ["id", "label", "category"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "label": { "type": "string", "minLength": 1 },
+        "category": { "enum": ["linear", "matrix", "stacked", "composite", "postal"] },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "standard": { "type": "string" },
+        "engineSymbology": { "type": "string", "description": "Nome da simbologia no motor; padrão: id" },
+        "inputSchema": { "type": "object", "description": "JSON Schema das opções da simbologia" },
+        "defaults": { "type": "object" },
+        "minXdim": { "type": "number", "exclusiveMinimum": 0, "description": "X mínimo em mm" },
+        "supportsCircular": { "type": "boolean" },
+        "supportsHrt": { "type": "boolean" },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "validate": { "type": "string", "description": "Expressão regular do formato do perfil" },
+              "baseOptions": { "type": "object" }
+            }
+          }
+        },
+        "samples": { "type": "string" },
+        "experimental": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -10,6 +10,9 @@ use serde::Serialize;
 
 use crate::AppResult;
 
+/// Porta de codificação de barcodes (definida no domínio, ver `nova_domain::ports`).
+pub use nova_domain::ports::BarcodeEncoder;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DriverDescriptor {

@@ -13,6 +13,7 @@ nova-domain = { path = "crates/nova-domain" }
 nova-engine = { path = "crates/nova-engine" }
 nova-connectors = { path = "crates/nova-connectors" }
 nova-application = { path = "crates/nova-application" }
+nova-extensions = { path = "crates/nova-extensions" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

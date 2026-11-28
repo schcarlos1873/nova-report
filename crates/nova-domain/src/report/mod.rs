@@ -4,6 +4,7 @@
 //! o mesmo texto (ordem de campos fixa e bandas em ordem canônica).
 
 mod band;
+mod barcode;
 mod data_source;
 mod element;
 mod geometry;
@@ -13,6 +14,9 @@ pub mod sql;
 mod validation;
 
 pub use band::{Band, BandType, GroupDef};
+pub use barcode::{
+    BarcodeLayout, BarcodeSize, BarcodeSpec, HrtPosition, HrtSpec, RenderMode, SizeMode, SymbologyRef, ValueKind,
+};
 pub use data_source::{DataSourceDef, ProcedureParam, ProviderKind, QueryDef, QueryKind};
 pub use element::{
     Align, ElementKind, ImageFit, LineDirection, ReportElement, Style, TableColumn, TableSpec,

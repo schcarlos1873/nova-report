@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Barcodes</title>
+<!-- Mockup da fase 3 (skill nova-report/barcode). Não funcional: nada aqui está implementado no app.
+     Símbolos reais gerados com bwip-js (BWIPP, MIT), versão fixa, só para validar proporções. -->
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js"></script>
+<style>
+:root {
+  --bg: #f1f5f9; --panel: #ffffff; --panel-2: #f8fafc; --border: #e2e8f0; --border-strong: #cbd5e1;
+  --text: #0f172a; --muted: #64748b; --accent: #2563eb; --accent-soft: #dbeafe; --danger: #dc2626;
+  --warn: #d97706; --ok: #16a34a; --canvas: #e9eef4; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --exp: #7c3aed;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; font-size: 13px;
+  color: var(--text); background: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0b1220; --panel: #111827; --panel-2: #0f172a; --border: #1f2937; --border-strong: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #3b82f6; --accent-soft: #1e3a8a; --canvas: #0f172a; --exp: #a78bfa;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #0b1220; --panel: #111827; --panel-2: #0f172a; --border: #1f2937; --border-strong: #334155;
+  --text: #e2e8f0; --muted: #94a3b8; --accent: #3b82f6; --accent-soft: #1e3a8a; --canvas: #0f172a; --exp: #a78bfa;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { color: var(--danger); border-color: var(--danger); }
+button.link { border: none; background: none; color: var(--accent); padding: 0 4px; }
+button.icon-btn { border: none; background: none; padding: 0 6px; color: var(--muted); font-size: 15px; }
+input, select, textarea { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 5px; padding: 4px 6px; min-width: 0; width: 100%; }
+input[type=checkbox], input[type=radio] { width: auto; }
+input[type=color] { width: 28px; height: 26px; padding: 1px; flex: none; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input.invalid { border-color: var(--danger); }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); } .small { font-size: 11px; } .ok { color: var(--ok); } .err { color: var(--danger); }
+.row { display: flex; gap: 6px; align-items: center; } .spacer { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--border-strong); border-radius: 3px; padding: 0 3px; background: var(--panel-2); }
+
+.mock-banner { background: repeating-linear-gradient(45deg, #fef3c7 0 12px, #fde68a 12px 24px); color: #78350f; font-weight: 700; text-align: center; font-size: 12px; padding: 3px 8px; display: flex; gap: 12px; justify-content: center; align-items: center; }
+.mock-banner button { font-size: 11px; padding: 1px 8px; background: #fff; color: #78350f; border-color: #d97706; }
+
+.app { display: grid; grid-template-rows: auto auto 1fr 26px; height: 100%; }
+.logo { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 800; flex: none; }
+.mode-switch { display: flex; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; flex: none; }
+.mode-switch button { border: none; border-radius: 0; padding: 4px 12px; }
+.mode-switch button.active { background: var(--accent); color: #fff; }
+
+.ribbon { background: var(--panel); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }
+.rb-top { display: flex; align-items: center; gap: 10px; padding: 4px 10px 0; }
+.rb-quick { display: flex; gap: 2px; padding-right: 8px; border-right: 1px solid var(--border); }
+.rb-tabs { display: flex; gap: 2px; align-self: flex-end; }
+.rb-tab { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: none; padding: 5px 12px 6px; color: var(--muted); }
+.rb-tab.active { color: var(--accent); background: var(--panel-2); border-color: var(--border); font-weight: 600; margin-bottom: -1px; padding-bottom: 7px; }
+.rb-tab.file { background: var(--accent); color: #fff; border-color: var(--accent); }
+.rb-doc { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rb-panel { display: flex; align-items: stretch; padding: 6px 8px 2px; background: var(--panel-2); border-top: 1px solid var(--border); overflow-x: auto; min-height: 98px; }
+.rb-group { position: relative; display: flex; flex-direction: column; padding: 0 8px; border-right: 1px solid var(--border); flex: none; }
+.rb-group-body { flex: 1; display: flex; gap: 4px; align-items: flex-start; }
+.rb-group-label { text-align: center; font-size: 10.5px; color: var(--muted); padding: 3px 0 2px; white-space: nowrap; }
+.rb-btn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; background: none; border-radius: 4px; padding: 2px 6px; font-size: 12px; min-height: 24px; }
+.rb-btn:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
+.rb-btn.on { background: var(--accent-soft); border-color: var(--accent); }
+.rb-btn.large { flex-direction: column; justify-content: flex-start; gap: 3px; padding: 4px 8px; min-width: 58px; min-height: 66px; }
+.rb-btn[draggable=true] { cursor: grab; }
+.rb-btn.large .rb-icon { font-size: 24px; line-height: 30px; }
+.rb-icon { display: inline-grid; place-items: center; min-width: 16px; color: var(--accent); font-weight: 700; }
+.rb-label { white-space: nowrap; font-size: 11.5px; }
+.rb-caret { font-size: 9px; color: var(--muted); }
+.bc-icon { display: inline-block; width: 26px; height: 22px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px, currentColor 3px 4px, transparent 4px 6px, currentColor 6px 9px, transparent 9px 10px); }
+.qr-icon { display: inline-block; width: 22px; height: 22px; background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0/8px 8px; border: 2px solid currentColor; }
+
+/* galeria de barcodes */
+.gallery { position: absolute; top: 100%; left: 0; z-index: 60; width: 560px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 16px 40px rgba(15,23,42,.25); padding: 8px; display: none; }
+.gallery.open { display: block; }
+.gallery header { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.gallery .cats { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+.chip { border-radius: 999px; padding: 1px 8px; font-size: 11px; border: 1px solid var(--border-strong); background: var(--panel); }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.gal-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-height: 300px; overflow: auto; }
+.gal-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 5px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); white-space: normal; cursor: grab; }
+.gal-item:hover, .gal-item:focus-visible { background: var(--accent-soft); }
+.gal-item b { font-size: 12px; }
+.gal-item small { font-size: 10px; color: var(--muted); }
+.gal-sec { grid-column: 1 / -1; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); padding: 4px 2px 0; letter-spacing: .04em; }
+.tag { display: inline-block; font-size: 9px; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 0 4px; border: 1px solid currentColor; }
+.tag.exp { color: var(--exp); } .tag.ext { color: var(--muted); }
+
+.workspace { display: grid; grid-template-columns: 260px 1fr 310px; min-height: 0; }
+.left, .right { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.left { border-right: 1px solid var(--border); } .right { border-left: 1px solid var(--border); }
+.panel-scroll { overflow: auto; flex: 1; min-height: 0; }
+.center { min-width: 0; min-height: 0; background: var(--canvas); display: flex; overflow: auto; }
+.left-header { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 36px; border-bottom: 1px solid var(--border); background: var(--panel-2); font-weight: 600; font-size: 12px; }
+.rtree { list-style: none; margin: 0; padding: 4px 0; font-size: 12.5px; }
+.rtree ul { list-style: none; margin: 0; padding: 0 0 0 16px; }
+.rtree-row { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 4px; margin: 0 4px; cursor: grab; }
+.rtree-row:hover { background: var(--panel-2); }
+.rtree-icon { width: 16px; text-align: center; color: var(--accent); font-size: 12px; }
+.rtree-detail { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+
+.statusbar { display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 11px; background: var(--panel); border-top: 1px solid var(--border); }
+.statusbar button { border: none; padding: 0 6px; font-size: 11px; background: none; }
+.issues.has-errors { color: var(--danger); font-weight: 600; } .issues.clean { color: var(--ok); } .issues.has-warnings { color: var(--warn); }
+
+/* canvas */
+.sheet-wrap { padding: 24px 32px; }
+.sheet { background: #fff; color: #0f172a; box-shadow: 0 2px 10px rgba(15,23,42,.15); position: relative; }
+.band-title { display: flex; gap: 6px; align-items: center; font-size: 11px; font-weight: 600; color: #334155; padding: 2px 6px; background: #f1f5f9; border-left: 4px solid #2563eb; }
+.band-title.detail { border-left-color: #16a34a; }
+.band { position: relative; background-image: linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px); background-size: calc(var(--px) * 5) calc(var(--px) * 5); border-bottom: 1px dashed #cbd5e1; }
+.band.drop { outline: 2px dashed var(--accent); outline-offset: -2px; background-color: rgba(37,99,235,.05); }
+.el { position: absolute; border: 1px dashed transparent; cursor: move; display: flex; align-items: center; justify-content: center; overflow: visible; }
+.el:hover { border-color: #94a3b8; }
+.el.sel { border: 1px solid var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.el.sel::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px; background: #fff; border: 1px solid var(--accent); }
+.el .txt { font-size: 11px; color: #1d4ed8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; width: 100%; }
+.el .txt.static { color: #0f172a; }
+.el svg, .el canvas { display: block; width: 100%; height: 100%; }
+.el .sample { position: absolute; top: -9px; right: -2px; font-size: 9px; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 3px; padding: 0 3px; line-height: 13px; }
+.el .exp-badge { position: absolute; top: -9px; left: -2px; font-size: 9px; background: #ede9fe; color: #6d28d9; border: 1px solid #8b5cf6; border-radius: 3px; padding: 0 3px; line-height: 13px; }
+.placeholder { width: 100%; height: 100%; border: 1.5px dashed #dc2626; background: repeating-linear-gradient(45deg, #fef2f2 0 6px, #fff 6px 12px); color: #b91c1c; font-size: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2px; line-height: 1.25; }
+.placeholder.missing { border-color: #d97706; color: #92400e; background: repeating-linear-gradient(45deg, #fffbeb 0 6px, #fff 6px 12px); }
+.calc { width: 100%; height: 100%; display: grid; place-items: center; font-size: 10px; color: var(--muted); background: #f8fafc; }
+
+/* propriedades */
+.section { border-bottom: 1px solid var(--border); }
+.section-title { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--panel-2); }
+.section-body { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field-label { font-size: 11px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.hint { font-size: 11px; color: var(--muted); }
+.inline-err { font-size: 11px; color: var(--danger); display: flex; gap: 4px; align-items: flex-start; }
+.inline-err::before { content: '⚠'; }
+.inline-ok { font-size: 11px; color: var(--ok); } .inline-ok::before { content: '✔ '; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 3px 8px; font-size: 12px; border-right: 1px solid var(--border); }
+.seg button:last-child { border-right: none; }
+.seg button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mixed { font-style: italic; color: var(--muted); }
+input.mixed-in::placeholder { color: var(--muted); font-style: italic; }
+.sym-picker { position: relative; }
+.sym-btn { width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+.sym-pop { position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 40; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 12px 30px rgba(15,23,42,.2); padding: 6px; display: none; }
+.sym-pop.open { display: block; }
+.sym-pop ul { list-style: none; margin: 4px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+.sym-pop li { padding: 4px 6px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+.sym-pop li:hover, .sym-pop li.act { background: var(--accent-soft); }
+.sym-pop li.grp { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); cursor: default; background: none; }
+.sym-pop li small { color: var(--muted); font-size: 10px; }
+.font-pop li .src { font-size: 9px; text-transform: uppercase; border: 1px solid var(--border-strong); border-radius: 3px; padding: 0 3px; color: var(--muted); }
+
+/* modal */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.35); display: none; place-items: center; z-index: 80; }
+.modal-backdrop.open { display: grid; }
+.modal { background: var(--panel); border-radius: 10px; width: min(1000px, 94vw); max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.modal.narrow { width: min(560px, 94vw); }
+.modal-title { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.modal-body { padding: 14px; overflow: auto; }
+.modal-footer { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); }
+.ext-layout { display: grid; grid-template-columns: 330px 1fr; gap: 14px; min-height: 420px; }
+.ext-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
+.ext-item { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.ext-item:last-child { border-bottom: none; }
+.ext-item[aria-selected=true] { background: var(--accent-soft); }
+.ext-logo { width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--border); font-weight: 800; color: var(--accent); }
+.state { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+.state.on { color: var(--ok); border: 1px solid var(--ok); } .state.on::before { content: '● '; }
+.state.off { color: var(--muted); border: 1px solid var(--border-strong); } .state.off::before { content: '○ '; }
+.state.bad { color: var(--danger); border: 1px solid var(--danger); } .state.bad::before { content: '✖ '; }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 10px; font-size: 12px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+pre.manifest { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 11px; max-height: 200px; overflow: auto; margin: 0; }
+.diag { border: 1px solid var(--danger); background: #fef2f2; color: #991b1b; border-radius: 6px; padding: 8px 10px; font-size: 12px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--border); padding: 3px 6px; text-align: left; }
+.tbl th { color: var(--muted); font-weight: 600; font-size: 11px; }
+
+/* preview */
+.preview { flex: 1; display: none; flex-direction: column; min-width: 0; }
+.preview.open { display: flex; }
+.preview-toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.preview-warnings { padding: 4px 16px; background: #fffbeb; color: #92400e; font-size: 12px; border-bottom: 1px solid #fde68a; }
+.preview-pages { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; background: #525659; }
+.page { background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); flex: none; color: #000; }
+
+/* roteiro */
+.script { position: fixed; right: 12px; bottom: 34px; width: 380px; max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 10px 30px rgba(15,23,42,.2); z-index: 70; display: none; }
+.script.open { display: block; }
+.script header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.script ol { margin: 0; padding: 8px 12px 8px 30px; display: flex; flex-direction: column; gap: 8px; }
+.script li label { display: flex; gap: 6px; align-items: flex-start; }
+.script li input { margin-top: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="mock-banner" role="note">
+    <span>MOCKUP — NÃO FUNCIONAL · Fase 3 de validação · nada aqui está implementado no app</span>
+    <button id="btnScript" aria-expanded="false">Roteiro de teste (8 tarefas)</button>
+  </div>
+
+  <header class="ribbon">
+    <div class="rb-top">
+      <span class="logo" aria-hidden="true">N</span>
+      <div class="rb-quick" role="toolbar" aria-label="Acesso rápido">
+        <button class="rb-btn" title="Salvar (⌘S)">💾</button><button class="rb-btn" title="Desfazer (⌘Z)">↶</button><button class="rb-btn" title="Refazer (⇧⌘Z)">↷</button>
+      </div>
+      <div class="rb-tabs" role="tablist" aria-label="Abas do Ribbon">
+        <button class="rb-tab file" role="tab">Arquivo</button>
+        <button class="rb-tab" role="tab" data-tab="home">Página Inicial</button>
+        <button class="rb-tab active" role="tab" data-tab="insert" aria-selected="true">Inserir</button>
+        <button class="rb-tab" role="tab" data-tab="data">Dados</button>
+        <button class="rb-tab" role="tab" data-tab="layout">Layout</button>
+        <button class="rb-tab" role="tab" data-tab="view">Exibir</button>
+      </div>
+      <span class="rb-doc">/demo/etiqueta_barcodes.nrep</span>
+      <div class="mode-switch" role="group" aria-label="Modo">
+        <button id="modeDesign" class="active" aria-pressed="true">Design</button>
+        <button id="modePreview" aria-pressed="false">Pré-visualizar</button>
+      </div>
+    </div>
+    <div class="rb-panel" id="rbInsert">
+      <div class="rb-group">
+        <div class="rb-group-body">
+          <button class="rb-btn large"><span class="rb-icon">T</span><span class="rb-label">Texto</span></button>
+          <button class="rb-btn large"><span class="rb-icon">ƒx</span><span class="rb-label">Campo</span></button>
+          <button class="rb-btn large"><span class="rb-icon">▦</span><span class="rb-label">Tabela</span></button>
+          <button class="rb-btn large"><span class="rb-icon">⊞</span><span class="rb-label">Matriz</span></button>
+          <button class="rb-btn large"><span class="rb-icon">🖼</span><span class="rb-label">Imagem</span></button>
+          <button class="rb-btn large"><span class="rb-icon">╱</span><span class="rb-label">Linha</span></button>
+          <button class="rb-btn large"><span class="rb-icon">▭</span><span class="rb-label">Retângulo</span></button>
+        </div>
+        <div class="rb-group-label">Elementos</div>
+      </div>
+      <div class="rb-group" style="position:relative">
+        <div class="rb-group-body">
+          <button class="rb-btn large" draggable="true" data-sym="code128" title="Arraste para uma banda ou clique para inserir Code 128 na banda selecionada"><span class="rb-icon"><span class="bc-icon"></span></span><span class="rb-label">Code 128</span></button>
+          <button class="rb-btn large" draggable="true" data-sym="qrcode" title="Arraste para uma banda ou clique para inserir QR Code"><span class="rb-icon"><span class="qr-icon"></span></span><span class="rb-label">QR Code</span></button>
+          <button class="rb-btn large" draggable="true" data-sym="datamatrix" title="Arraste para uma banda ou clique para inserir Data Matrix"><span class="rb-icon" style="font-size:20px">▚</span><span class="rb-label">Data Matrix</span></button>
+          <button class="rb-btn large" id="btnGallery" aria-haspopup="dialog" aria-expanded="false" title="Todas as simbologias por categoria"><span class="rb-icon" style="font-size:18px">⋯</span><span class="rb-label">Mais <span class="rb-caret">▼</span></span></button>
+        </div>
+        <div class="rb-group-label">Códigos de barras</div>
+        <div class="gallery" id="gallery" role="dialog" aria-label="Galeria de códigos de barras">
+          <header>
+            <input id="galSearch" type="search" placeholder="Buscar simbologia, sinônimo ou norma (ex.: JAN, Matrix 2 of 5, 15417)" aria-label="Buscar simbologia">
+            <button class="icon-btn" id="galClose" aria-label="Fechar">×</button>
+          </header>
+          <div class="cats" role="group" aria-label="Categorias" id="galCats"></div>
+          <div class="gal-list" id="galList"></div>
+          <p class="small muted" style="margin:6px 2px 0">Arraste um item para uma banda, ou clique para inserir na banda selecionada. Simbologias vêm das extensões ativas (Exibir → Extensões).</p>
+        </div>
+      </div>
+      <div class="rb-group">
+        <div class="rb-group-body">
+          <button class="rb-btn large" id="btnExtensions2"><span class="rb-icon">🧩</span><span class="rb-label">Extensões</span></button>
+        </div>
+        <div class="rb-group-label">Complementos</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="left" aria-label="Dados do Relatório">
+      <div class="left-header">Dados do Relatório</div>
+      <div class="panel-scroll">
+        <ul class="rtree">
+          <li><div class="rtree-row"><span class="rtree-icon">⛁</span><b>Consultas</b></div>
+            <ul>
+              <li><div class="rtree-row"><span class="rtree-icon">▤</span>etiquetas<span class="rtree-detail">sqlite</span></div>
+                <ul id="fieldTree"></ul>
+              </li>
+            </ul>
+          </li>
+          <li><div class="rtree-row"><span class="rtree-icon">⚙</span><b>Parâmetros</b></div>
+            <ul><li><div class="rtree-row" draggable="true" data-field="Params.lote"><span class="rtree-icon">P</span>lote<span class="rtree-detail">texto</span></div></li></ul>
+          </li>
+        </ul>
+        <p class="small muted" style="padding:0 12px">Dica do mockup: arraste um campo para cima de um barcode para vinculá-lo.</p>
+      </div>
+    </aside>
+
+    <section class="center" id="center">
+      <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+    </section>
+    <section class="preview" id="preview" aria-label="Pré-visualização">
+      <div class="preview-toolbar">
+        <button>⏮</button><span class="small">Página <b>1</b> de 1</span><button>⏭</button>
+        <span class="spacer"></span>
+        <span class="small muted">Gerado pela mesma engine do PDF (no app real). No mockup: bwip-js.</span>
+        <button>Exportar PDF</button>
+      </div>
+      <div class="preview-warnings" id="pvWarn" hidden></div>
+      <div class="preview-pages" id="pvPages"></div>
+    </section>
+
+    <aside class="right" aria-label="Propriedades">
+      <div class="panel-scroll" id="props"></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span>/demo/etiqueta_barcodes.nrep</span>
+    <span class="spacer"></span>
+    <button id="stExt" title="Abrir o painel de Extensões">🧩 <span id="stExtTxt"></span></button>
+    <span id="stCount"></span>
+    <button class="issues" id="stIssues"></button>
+    <span class="muted">v0.2.0-mockup</span>
+  </footer>
+</div>
+
+<!-- Painel de Extensões -->
+<div class="modal-backdrop" id="extModal" role="dialog" aria-modal="true" aria-labelledby="extTitle">
+  <div class="modal">
+    <div class="modal-title"><span id="extTitle">🧩 Extensões</span><button class="icon-btn" data-close aria-label="Fechar">×</button></div>
+    <div class="modal-body">
+      <div class="row" style="margin-bottom:10px">
+        <input type="search" placeholder="Filtrar extensões" style="max-width:260px" aria-label="Filtrar extensões">
+        <span class="spacer"></span>
+        <button id="extReload">⟳ Recarregar</button>
+        <button>Instalar de pasta…</button>
+        <button>Instalar de .zip…</button>
+        <button title="Abre a pasta de extensões do usuário no sistema">Abrir pasta</button>
+      </div>
+      <div class="ext-layout">
+        <ul class="ext-list" id="extList" role="listbox" aria-label="Extensões instaladas"></ul>
+        <div id="extDetail"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span class="small muted">Pastas de busca: <span class="mono">./extensions</span> → <span class="mono">~/Library/Application Support/NovaReport/extensions</span> → embutidas. CLI: <span class="mono">nova-report extensions list</span></span>
+      <span class="spacer"></span><button class="primary" data-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seletor de fontes -->
+<div class="modal-backdrop" id="fontModal" role="dialog" aria-modal="true" aria-labelledby="fontTitle">
+  <div class="modal narrow">
+    <div class="modal-title"><span id="fontTitle">Fonte do texto legível (HRT)</span><button class="icon-btn" data-close aria-label="Fechar">×</button></div>
+    <div class="modal-body">
+      <input type="search" id="fontSearch" placeholder="Buscar fonte" aria-label="Buscar fonte">
+      <div class="sym-pop open font-pop" style="position:static;box-shadow:none;margin-top:6px"><ul id="fontList" role="listbox" aria-label="Fontes disponíveis"></ul></div>
+      <p class="small muted">Fontes de <span class="mono">fonts/</span> do projeto e das extensões aparecem sem reiniciar após "Recarregar". Fontes usadas são embutidas no PDF.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Roteiro -->
+<div class="script" id="script" role="region" aria-label="Roteiro de teste">
+  <header><span>Roteiro de validação</span><button class="icon-btn" id="scriptClose" aria-label="Fechar">×</button></header>
+  <ol id="scriptList"></ol>
+  <p class="small muted" style="padding:0 12px 10px">Anote o que estranhou em <span class="mono">docs/barcode/mockup/FEEDBACK.md</span> (uma linha por tarefa).</p>
+</div>
+
+<script>
+'use strict';
+/* ======================= dados do mockup ======================= */
+const PX = 4; // px por mm no canvas (100 %)
+document.documentElement.style.setProperty('--px', PX + 'px');
+
+// Catálogo vindo de contributes.symbologies (SRS §5.2 / §6). bwip = codificador do mockup; zint = nome no motor real.
+const SYMS = [
+  // linear
+  { id:'code128', label:'Code 128', cat:'linear', std:'ISO/IEC 15417', bwip:'code128', zint:'Code128', sample:'NOVA-0001234', circ:true, wave:1 },
+  { id:'gs1-128', label:'GS1-128', cat:'linear', std:'GS1 Gen. Specs', bwip:'gs1-128', zint:'GS1128', sample:'(01)09501101020917(10)ABC123', gs1:true, wave:1 },
+  { id:'code39', label:'Code 39', cat:'linear', std:'ISO/IEC 16388', bwip:'code39', zint:'Code39', sample:'P14015248', circ:true, wave:1 },
+  { id:'code39ext', label:'Code 39 Full ASCII', cat:'linear', std:'ISO/IEC 16388', bwip:'code39ext', zint:'ExCode39', sample:'Nova-39', wave:1, aliases:['Code 39 Extended'] },
+  { id:'code93', label:'Code 93', cat:'linear', std:'AIM USS-93', bwip:'code93', zint:'Code93', sample:'NOVA93', circ:true, wave:1 },
+  { id:'code11', label:'Code 11', cat:'linear', std:'AIM USD-8', bwip:'code11', zint:'Code11', sample:'0123-4567', wave:2 },
+  { id:'codabar', label:'Codabar', cat:'linear', std:'AIM USS-Codabar / EN 798', bwip:'rationalizedCodabar', zint:'Codabar', sample:'A123456B', wave:1 },
+  { id:'ean13', label:'EAN-13', cat:'linear', std:'ISO/IEC 15420', bwip:'ean13', zint:'EAN13', sample:'789123456789', wave:1, aliases:['JAN-13','JAN'] },
+  { id:'ean8', label:'EAN-8', cat:'linear', std:'ISO/IEC 15420', bwip:'ean8', zint:'EAN8', sample:'9638507', wave:1, aliases:['JAN-8'] },
+  { id:'upca', label:'UPC-A', cat:'linear', std:'ISO/IEC 15420', bwip:'upca', zint:'UPCA', sample:'01234567890', wave:1 },
+  { id:'upce', label:'UPC-E', cat:'linear', std:'ISO/IEC 15420', bwip:'upce', zint:'UPCE', sample:'0123456', wave:1 },
+  { id:'msi', label:'MSI Plessey', cat:'linear', std:'sem norma ISO', bwip:'msi', zint:'MSIPlessey', sample:'1234567', wave:2 },
+  { id:'plessey', label:'Plessey (UK)', cat:'linear', std:'sem norma ISO', bwip:'plessey', zint:'Plessey', sample:'01234ABCD', wave:2 },
+  { id:'telepen', label:'Telepen', cat:'linear', std:'SB Electronic Systems', bwip:'telepen', zint:'Telepen', sample:'NOVA', wave:2 },
+  { id:'bc412', label:'BC412', cat:'linear', std:'SEMI T1-95', bwip:'bc412', zint:'BC412', sample:'BC412SEMI', wave:4 },
+  { id:'channel', label:'Channel Code', cat:'linear', std:'ANSI/AIM BC12', bwip:'channelcode', zint:'Channel', sample:'3493', wave:4 },
+  { id:'itf', label:'Interleaved 2 of 5', cat:'linear', std:'ISO/IEC 16390', bwip:'interleaved2of5', zint:'C25Inter', sample:'12345678', circ:true, wave:1, aliases:['ITF'] },
+  { id:'itf14', label:'ITF-14', cat:'linear', std:'GS1 Gen. Specs', bwip:'itf14', zint:'ITF14', sample:'1540014128876', wave:1 },
+  { id:'c25std', label:'Standard 2 of 5', cat:'linear', std:'sem norma ISO', bwip:'matrix2of5', zint:'C25Standard', sample:'12345678', wave:2, aliases:['Matrix 2 of 5'], note:'No Zint, Standard = Matrix 2 of 5. Em BWIPP/Seagull "Standard" pode significar Industrial.' },
+  { id:'c25ind', label:'Industrial 2 of 5', cat:'linear', std:'sem norma ISO', bwip:'industrial2of5', zint:'C25Ind', sample:'12345678', wave:2 },
+  { id:'c25dl', label:'Datalogic 2 of 5', cat:'linear', std:'sem norma ISO', bwip:'datalogic2of5', zint:'C25Logic', sample:'12345678', wave:2 },
+  { id:'c25iata', label:'IATA 2 of 5', cat:'linear', std:'IATA', bwip:'iata2of5', zint:'C25IATA', sample:'12345678', wave:2 },
+  { id:'dbar', label:'GS1 DataBar Omni', cat:'linear', std:'ISO/IEC 24724', bwip:'databaromni', zint:'DBarOmn', sample:'(01)09501101020917', gs1:true, wave:3 },
+  // perfis
+  { id:'dun14', label:'DUN-14', cat:'linear', std:'GS1 (GTIN-14) · perfil de ITF-14', bwip:'itf14', zint:'ITF14', sample:'1789123456789', profile:true, wave:1 },
+  { id:'trioptic', label:'Tri-Optic', cat:'linear', std:'perfil de Code 39 Full ASCII', bwip:'code39ext', zint:'ExCode39', sample:'ABC123XY', profile:true, wave:4 },
+  // matriz
+  { id:'qrcode', label:'QR Code', cat:'matrix', std:'ISO/IEC 18004', bwip:'qrcode', zint:'QRCode', sample:'https://example.com/lote/ABC123', wave:1 },
+  { id:'microqr', label:'Micro QR', cat:'matrix', std:'ISO/IEC 18004', bwip:'microqrcode', zint:'MicroQR', sample:'12345', wave:2 },
+  { id:'rmqr', label:'rMQR', cat:'matrix', std:'ISO/IEC 23941', bwip:'rectangularmicroqrcode', zint:'RMQR', sample:'NOVA123', wave:2 },
+  { id:'datamatrix', label:'Data Matrix', cat:'matrix', std:'ISO/IEC 16022', bwip:'datamatrix', zint:'DataMatrix', sample:'P14015248Q900', wave:1 },
+  { id:'aztec', label:'Aztec Code', cat:'matrix', std:'ISO/IEC 24778', bwip:'azteccode', zint:'Aztec', sample:'NOVA REPORT', wave:2 },
+  { id:'maxicode', label:'MaxiCode', cat:'matrix', std:'ISO/IEC 16023', bwip:'maxicode', zint:'MaxiCode', sample:'NOVA REPORT 123', wave:2 },
+  { id:'hanxin', label:'Han Xin', cat:'matrix', std:'ISO/IEC 20830', bwip:'hanxin', zint:'HanXin', sample:'NOVA', wave:2 },
+  { id:'dotcode', label:'DotCode', cat:'matrix', std:'AIM ISS DotCode', bwip:'dotcode', zint:'DotCode', sample:'NOVA 123', wave:2 },
+  { id:'gridmatrix', label:'Grid Matrix', cat:'matrix', std:'AIMD014', bwip:'gridmatrix', zint:'GridMatrix', sample:'NOVA', wave:2 },
+  // empilhados
+  { id:'pdf417', label:'PDF417', cat:'stacked', std:'ISO/IEC 15438', bwip:'pdf417', zint:'PDF417', sample:'NOVA REPORT PDF417 1234567890', wave:1 },
+  { id:'pdf417c', label:'Compact PDF417', cat:'stacked', std:'ISO/IEC 15438', bwip:'pdf417compact', zint:'PDF417Comp', sample:'NOVA 1234', wave:3 },
+  { id:'micropdf', label:'MicroPDF417', cat:'stacked', std:'ISO/IEC 24728', bwip:'micropdf417', zint:'MicroPDF417', sample:'NOVA 1234', wave:3 },
+  { id:'codablockf', label:'Codablock F', cat:'stacked', std:'AIM ISS Codablock F', bwip:'codablockf', zint:'CodablockF', sample:'NOVA CODABLOCK F 123', wave:3 },
+  { id:'code16k', label:'Code 16K', cat:'stacked', std:'AIM USS-16K', bwip:'code16k', zint:'Code16k', sample:'NOVA16K', wave:3 },
+  { id:'code49', label:'Code 49', cat:'stacked', std:'AIM USS-49', bwip:'code49', zint:'Code49', sample:'NOVA49', wave:3 },
+  // composto
+  { id:'gs1-128cc', label:'GS1-128 Composite', cat:'composite', std:'ISO/IEC 24723', bwip:'gs1-128composite', zint:'GS1128CC', sample:'(00)030123456789012340|(02)13012345678909(37)24', gs1:true, wave:3 },
+  { id:'ean13cc', label:'EAN-13 Composite', cat:'composite', std:'ISO/IEC 24723', bwip:'ean13composite', zint:'EAN13CC', sample:'2112345678900|(99)1234-abcd', wave:3 },
+];
+const CATS = { linear:'Linear', matrix:'2D Matriz', stacked:'Empilhado', composite:'Composto', postal:'Postal' };
+const bySym = Object.fromEntries(SYMS.map(s => [s.id, s]));
+
+const FIELDS = [
+  ['part_no','14015248'],['quantity','900'],['supplier','0460687'],['batch','1284'],['delivery','12345678'],
+  ['heat_lot','12345678'],['heat_code','12345678'],['rev','4'],['desc','PART DESCRIPTION'],['ship_date','2023-11-06'],
+];
+const ROW = Object.fromEntries(FIELDS);
+
+const FONTS = [
+  { f:'Libertinus Serif', src:'embutida' }, { f:'New Computer Modern', src:'embutida' }, { f:'DejaVu Sans Mono', src:'embutida' },
+  { f:'Arial', src:'sistema' }, { f:'Helvetica Neue', src:'sistema' }, { f:'Menlo', src:'sistema' },
+  { f:'OCR-B', src:'fonts/', path:'./fonts/ocr-b/OCRB.otf', lic:'OFL-1.1' },
+  { f:'Roboto Condensed', src:'fonts/', path:'./fonts/roboto-condensed/RobotoCondensed-Bold.ttf', lic:'OFL-1.1' },
+  { f:'Nova Barcode 39', src:'extensão', path:'nova.barcode-fonts · fonts/NovaBarcode39.ttf', lic:'OFL-1.1' },
+  { f:'Nova Barcode 128', src:'extensão', path:'nova.barcode-fonts · fonts/NovaBarcode128.ttf', lic:'OFL-1.1' },
+];
+
+const EXTS = [
+  { id:'nova.barcode-zint', name:'Barcodes (Zint)', ver:'1.0.0', pub:'nova', lic:'BSD-3-Clause', origin:'embutida', state:'on', kind:'wasm-encoder',
+    syms: SYMS.length, desc:'Zint 2.16 em WASM (wasmi, sandbox). Lineares, 2D, empilhados e compostos.', integrity:'sha256-3q7…c1A= ✔ conferido', size:'820 KB', builtin:true },
+  { id:'nova.barcode-fonts', name:'Fontes de barcode Nova', ver:'0.9.0', pub:'nova', lic:'OFL-1.1', origin:'./extensions', state:'on', kind:'font-encoder',
+    syms: 4, desc:'Fontes próprias Code 39, Code 128, EAN/UPC e ITF + codificadores para o modo fonte (XLSX).', integrity:'sha256-Yb1…9Qk= ✔ conferido', size:'214 KB' },
+  { id:'acme.postal', name:'Postal (ACME)', ver:'2.1.0', pub:'acme', lic:'Apache-2.0', origin:'~/…/NovaReport/extensions', state:'off', kind:'wasm-encoder',
+    syms: 6, desc:'POSTNET, PLANET, RM4SCC, KIX, IMB. Desativada pelo usuário.', integrity:'sha256-Kk2…aa0= ✔ conferido', size:'96 KB' },
+  { id:'contoso.iqr', name:'iQR (Contoso SDK)', ver:'0.3.1', pub:'contoso', lic:'LicenseRef-Contoso-EULA', origin:'./extensions', state:'bad', kind:'wasm-encoder',
+    syms: 1, desc:'Extensão de terceiro com SDK licenciado.', integrity:'sha256 divergente', size:'1,4 MB',
+    error:'Integridade inválida: o sha256 de encoder.wasm (sha256-9fA…Q2=) não confere com o manifesto (sha256-1bC…zz=). A extensão foi desativada; os relatórios que a usam abrem com placeholder.\nArquivo: ./extensions/contoso.iqr-0.3.1/extension.json · linha 12' },
+];
+
+/* ======================= estado do documento ======================= */
+let uid = 10;
+const doc = {
+  page: { w: 150, h: 100 },
+  bands: [
+    { id:'b1', type:'detail', title:'Detalhe — etiquetas', h: 100, elements: [] },
+  ],
+};
+// Etiqueta de exemplo (layout da exemplo-etiqueta.webp, estilo AIAG B-10 com DIs ANSI MH10.8.2)
+function L(x,y,w,h,text,o={}) { return { id:'t'+(uid++), type:'label', x,y,w,h, text, size:o.size||6, bold:!!o.bold }; }
+function E(x,y,w,h,expr,o={}) { return { id:'t'+(uid++), type:'expression', x,y,w,h, expr, size:o.size||6, bold:!!o.bold }; }
+function R(x,y,w,h) { return { id:'r'+(uid++), type:'rect', x,y,w,h }; }
+function BC(x,y,w,h,sym,o={}) {
+  return Object.assign({ id:'bc'+(uid++), type:'barcode', x,y,w,h, sym, valueKind:'expression', value:'', xdim: 0.33, sizeMode:'xdim',
+    rotation:0, layout:'linear', inner:8, outer:16, start:0, hrt:false, hrtPos:'below', hrtFont:'DejaVu Sans Mono', hrtText:'',
+    fg:'#000000', bg:'', quiet:true, ecc:'M', dmSize:'auto', pdfCols:'auto', gs1:false, check:false }, o);
+}
+doc.bands[0].elements = [
+  R(0,0,150,30), R(0,30,72,23), R(72,30,78,23), R(0,53,72,23), R(72,53,78,23), R(0,76,72,17), R(72,76,78,17), R(0,93,150,7),
+  L(2,1,16,5,'PART NO.\n(P)',{size:5}), E(18,0.5,50,8,'Fields.part_no',{size:20,bold:true}),
+  BC(4,10,95,17,'code39',{ value:'"P" + Fields.part_no', xdim:0.30 }),
+  L(110,2,38,5,'QUICK RECEIVE SCAN',{size:6.5}),
+  BC(118,9,20,20,'datamatrix',{ value:'Barcode.Iso15434([["P", Fields.part_no], ["Q", Fields.quantity], ["1T", Fields.batch]])' }),
+  L(2,31,16,5,'QUANTITY\n(Q)',{size:5}), E(18,32,40,8,'Fields.quantity',{size:20,bold:true}),
+  BC(8,42,40,10,'code39',{ value:'"Q" + Fields.quantity', xdim:0.30 }),
+  L(74,31,10,4,'DESC.',{size:5}), E(86,30.5,60,5,'Fields.desc',{size:9,bold:true}),
+  L(74,36,24,5,'DELIVERY NOTE\n(16K)',{size:5}), E(100,36,40,6,'Fields.delivery',{size:12,bold:true}),
+  BC(76,43,70,9,'code39',{ value:'"16K" + Fields.delivery', xdim:0.30 }),
+  L(2,54,16,5,'SUPPLIER\n(V)',{size:5}), E(26,54,40,6,'Fields.supplier',{size:12,bold:true}),
+  BC(6,61,60,13,'code39',{ value:'"V" + Fields.supplier', xdim:0.30 }),
+  L(74,54,16,5,'HEAT LOT\n(ZA)',{size:5}), E(94,54,36,6,'Fields.heat_lot',{size:12,bold:true}),
+  BC(78,61,48,13,'code39',{ value:'"ZA" + Fields.heat_lot', xdim:0.30 }),
+  E(130,55,18,4,'FORMAT_DATE(Fields.ship_date, "%d%b%Y")',{size:5}), L(130,60,18,4,'SHIP DATE',{size:5}),
+  L(2,77,16,7,'VENDOR\nBATCH\n(1T)',{size:5}), E(24,77,30,6,'Fields.batch',{size:12,bold:true}),
+  BC(16,84,50,8.5,'code39',{ value:'"1T" + Fields.batch', xdim:0.30 }),
+  BC(78,77,50,10,'code39',{ value:'"ZB" + Fields.heat_code', xdim:0.30 }),
+  L(74,87.5,16,5,'HEAT CODE\n(ZB)',{size:5}), E(94,87,36,6,'Fields.heat_code',{size:12,bold:true}),
+  L(130,77,18,5,'REV. LEVEL\n(2P)',{size:5}), E(136,82,8,5,'Fields.rev',{size:12,bold:true}),
+  BC(130,87,18,5.5,'code39',{ value:'"2P" + Fields.rev', xdim:0.25 }),
+  L(2,94,12,5,'FROM',{size:7,bold:true}), L(18,93.5,40,6,'SUPPLIER NAME\nSUPPLIER LOCATION',{size:5}),
+  L(84,94,8,5,'TO',{size:7,bold:true}), L(96,93.5,40,6,'PLANT NAME\nPLANT LOCATION',{size:5}),
+];
+// área de testes: banda extra com um barcode livre para mexer à vontade
+doc.bands.push({ id:'b2', type:'summary', title:'Rodapé do relatório — área de testes do mockup', h: 45, elements: [
+  BC(6,6,56,20,'code128',{ valueKind:'text', value:'NOVA-0001234', hrt:true }),
+  BC(80,4,36,36,'code93',{ valueKind:'text', value:'NOVA93', layout:'circular', inner:7, outer:17 }),
+  BC(122,6,24,24,'qrcode',{ valueKind:'expression', value:'Params.lote' }),
+]});
+
+let selected = new Set([doc.bands[1].elements[0].id]);
+let disabledExt = new Set(EXTS.filter(e => e.state === 'off').map(e => e.id));
+
+/* ======================= geração de símbolos ======================= */
+const cache = new Map();
+function hasBwip() { return typeof bwipjs !== 'undefined' && (bwipjs.toSVG || bwipjs.toCanvas); }
+function resolveValue(el, forPreview) {
+  if (el.valueKind === 'text') return { v: el.value, sample: false };
+  const ex = el.value.trim();
+  if (!ex) return { v: '', sample: false };
+  // avaliador mínimo de mockup: "lit" + Fields.x + Params.x ; Barcode.Iso15434 simplificado
+  if (ex.startsWith('Barcode.Iso15434')) {
+    const v = '[)>\u001e06\u001dP' + ROW.part_no + '\u001dQ' + ROW.quantity + '\u001d1T' + ROW.batch + '\u001e\u0004';
+    return { v, sample: !forPreview };
+  }
+  try {
+    const parts = ex.split('+').map(p => p.trim());
+    let v = '', sample = false;
+    for (const p of parts) {
+      let m;
+      if ((m = p.match(/^"(.*)"$/))) v += m[1];
+      else if ((m = p.match(/^Fields\.(\w+)$/))) { if (!(m[1] in ROW)) throw new Error('Campo desconhecido: ' + m[1]); v += ROW[m[1]]; sample = !forPreview; }
+      else if ((m = p.match(/^Params\.(\w+)$/))) { v += m[1] === 'lote' ? 'LOTE-2026-11-28' : ''; sample = !forPreview; }
+      else throw new Error('Expressão não suportada no mockup');
+    }
+    return { v, sample };
+  } catch (e) { return { v: '', err: e.message }; }
+}
+function bwipOpts(el, text) {
+  const s = bySym[el.sym];
+  const o = { bcid: s.bwip, text, scale: 2, includetext: !!el.hrt && ['linear'].includes(s.cat), textxalign: 'center' };
+  if (el.hrt && el.hrtPos === 'above') o.textyalign = 'above';
+  if (el.hrt && el.hrtText) o.alttext = el.hrtText;
+  if (s.cat === 'linear') o.height = 10;
+  if (s.id === 'qrcode') o.eclevel = el.ecc;
+  if (s.id === 'datamatrix' && el.dmSize !== 'auto') { const [r,c] = el.dmSize.split('x'); o.rows = +r; o.columns = +c; }
+  if (s.id === 'pdf417' && el.pdfCols !== 'auto') o.columns = +el.pdfCols;
+  if (el.check && ['code39','code39ext','code93','code11','msi'].includes(s.id)) o.includecheck = true;
+  if (s.id === 'ean13' || s.id === 'ean8' || s.id === 'upca' || s.id === 'upce') o.guardwhitespace = !!el.quiet;
+  if (el.fg && el.fg !== '#000000') o.barcolor = el.fg.slice(1);
+  if (el.bg) o.backgroundcolor = el.bg.slice(1);
+  if (el.quiet && s.cat !== 'linear') { o.paddingwidth = 2; o.paddingheight = 2; }
+  return o;
+}
+function friendly(msg, s) {
+  const m = String(msg).replace(/^bwipp\.\w+#\d+:\s*/, '').replace(/^Error:\s*/, '');
+  const pt = {
+    'must be 12 or 13 digits': `${s.label} aceita 12 dígitos (o 13º, verificador, é calculado) ou 13 com o verificador correto`,
+  };
+  for (const k in pt) if (m.includes(k)) return pt[k];
+  return m;
+}
+function encodeSVG(el, text) {
+  const key = JSON.stringify([el.sym, text, bwipOpts(el, text)]);
+  if (cache.has(key)) return cache.get(key);
+  let r;
+  try {
+    if (!hasBwip()) throw new Error('bwip-js não carregou (sem internet?). O app real usa a extensão embutida e funciona offline.');
+    const s = bySym[el.sym];
+    if (s.id === 'dun14' && !/^\d{13,14}$/.test(text)) throw new Error('Perfil DUN-14: informe GTIN-14 (13 dígitos + verificador calculado, ou 14).');
+    if (s.id === 'trioptic' && !/^[A-Z0-9]{6}[A-Z0-9]{2}$/.test(text)) throw new Error('Perfil Tri-Optic: 6 caracteres de identificação + 2 de tipo de mídia (A-Z, 0-9).');
+    const firstBad = s.bwip === 'ean13' || s.bwip === 'ean8' || s.bwip === 'upca' || s.bwip === 'itf14' || s.bwip === 'interleaved2of5' || s.id.startsWith('c25') ? [...text].findIndex(c => !/[0-9]/.test(c)) : -1;
+    if (firstBad >= 0) throw Object.assign(new Error(`Caractere inválido '${text[firstBad]}' na posição ${firstBad + 1}; ${s.label} aceita só dígitos`), { pos: firstBad + 1 });
+    r = { svg: bwipjs.toSVG(bwipOpts(el, text)) };
+  } catch (e) { r = { err: friendly(e.message || e, bySym[el.sym]), pos: e.pos }; }
+  cache.set(key, r);
+  return r;
+}
+// Modo circular (RF-BC-ROT-02): lê as larguras dos módulos do símbolo 1D e os distribui num anel.
+function moduleRuns(el, text) {
+  const c = document.createElement('canvas');
+  bwipjs.toCanvas(c, { bcid: bySym[el.sym].bwip, text, scale: 1, height: 2, includetext: false });
+  const ctx = c.getContext('2d'); const y = Math.floor(c.height / 2);
+  const px = ctx.getImageData(0, y, c.width, 1).data;
+  const runs = []; let cur = null, n = 0;
+  for (let x = 0; x < c.width; x++) { const dark = px[x*4] < 128 && px[x*4+3] > 0; if (dark === cur) n++; else { if (cur !== null) runs.push([cur, n]); cur = dark; n = 1; } }
+  runs.push([cur, n]);
+  return runs;
+}
+function circularSVG(el, text, wmm, hmm) {
+  const runs = moduleRuns(el, text); const total = runs.reduce((a, r) => a + r[1], 0);
+  const cx = wmm / 2, cy = hmm / 2; const ri = el.inner, ro = el.outer;
+  const gap = 0.08; // 8 % do anel vazio = zona de silêncio angular
+  const span = 2 * Math.PI * (1 - gap); let a = (el.start - 90) * Math.PI / 180 + Math.PI * gap;
+  let d = ''; const pt = (r, t) => (cx + r * Math.cos(t)).toFixed(3) + ' ' + (cy + r * Math.sin(t)).toFixed(3);
+  for (const [dark, n] of runs) { const da = span * n / total; if (dark) d += `M${pt(ri,a)}L${pt(ro,a)}A${ro} ${ro} 0 0 1 ${pt(ro,a+da)}L${pt(ri,a+da)}A${ri} ${ri} 0 0 0 ${pt(ri,a)}Z`; a += da; }
+  const minModule = (2 * Math.PI * ri * (1 - gap)) / total;
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wmm} ${hmm}"><path d="${d}" fill="${el.fg}"/><text x="${cx}" y="${cy + 1}" font-size="2.6" text-anchor="middle" font-family="${el.hrtFont}" fill="${el.fg}">${el.hrt ? esc(text) : ''}</text></svg>`, minModule, total };
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' })[c]); }
+function extOf(sym) { return ['dun14','trioptic'].includes(sym) ? 'nova.barcode-zint' : 'nova.barcode-zint'; }
+
+/* render de um barcode em um contêiner (canvas ou preview) */
+function renderBarcode(el, forPreview) {
+  const s = bySym[el.sym];
+  const ext = extOf(el.sym);
+  if (disabledExt.has(ext)) return { html: `<div class="placeholder missing">Extensão <b>${ext}</b> ≥ 1.0.0 não encontrada ou desativada<br>${esc(s.label)}</div>`, issue: { sev:'warning', msg:`Extensão ${ext} desativada: ${s.label} vira placeholder` } };
+  const rv = resolveValue(el, forPreview);
+  if (rv.err) return { html: `<div class="placeholder">Expressão inválida<br>${esc(rv.err)}</div>`, issue: { sev:'error', msg: rv.err } };
+  if (!rv.v) return { html: `<div class="placeholder">Sem dados<br>${esc(s.label)}</div>`, issue: { sev:'error', msg:'Barcode sem valor' } };
+  if (el.layout === 'circular') {
+    try {
+      const c = circularSVG(el, rv.v, el.w, el.h);
+      const minOk = c.minModule >= 0.19;
+      return { html: c.svg + (forPreview ? '' : '<span class="exp-badge" title="Modo circular experimental (D-04)">Experimental</span>') + (rv.sample ? '<span class="sample">amostra</span>' : ''),
+        issue: minOk ? null : { sev:'error', msg:`Raio interno pequeno: módulo de ${c.minModule.toFixed(2)} mm < X mínimo 0,19 mm. Use raio interno ≥ ${(0.19 * c.total / (2*Math.PI*0.92)).toFixed(1)} mm` }, meta: c };
+    } catch (e) { return { html: `<div class="placeholder">${esc(friendly(e.message, s))}</div>`, issue: { sev:'error', msg: friendly(e.message, s) } }; }
+  }
+  const r = encodeSVG(el, rv.v);
+  if (r.err) return { html: `<div class="placeholder"><b>${esc(s.label)}</b>${esc(r.err)}</div>`, issue: { sev:'error', msg: r.err, pos: r.pos } };
+  let svg = r.svg.replace('<svg ', `<svg preserveAspectRatio="${el.sizeMode === 'fit-stretch' ? 'none' : 'xMidYMid meet'}" style="transform:rotate(${el.rotation}deg)" `);
+  return { html: svg + (rv.sample ? '<span class="sample" title="Valor de amostra: o valor real aparece na pré-visualização">amostra</span>' : '') };
+}
+
+/* ======================= canvas ======================= */
+const sheet = document.getElementById('sheet');
+function renderCanvas() {
+  sheet.style.width = doc.page.w * PX + 'px';
+  sheet.innerHTML = '';
+  const issues = [];
+  for (const b of doc.bands) {
+    const t = document.createElement('div'); t.className = 'band-title' + (b.type === 'detail' ? ' detail' : '');
+    t.textContent = `${b.title} · ${b.h} mm`; sheet.appendChild(t);
+    const bd = document.createElement('div'); bd.className = 'band'; bd.style.height = b.h * PX + 'px'; bd.dataset.band = b.id;
+    bd.addEventListener('dragover', e => { e.preventDefault(); bd.classList.add('drop'); });
+    bd.addEventListener('dragleave', () => bd.classList.remove('drop'));
+    bd.addEventListener('drop', e => { e.preventDefault(); bd.classList.remove('drop'); onDrop(e, b, bd); });
+    bd.addEventListener('mousedown', e => { if (e.target === bd) { selected.clear(); refresh(); } });
+    for (const el of b.elements) {
+      const d = document.createElement('div'); d.className = 'el' + (selected.has(el.id) ? ' sel' : '');
+      Object.assign(d.style, { left: el.x * PX + 'px', top: el.y * PX + 'px', width: el.w * PX + 'px', height: el.h * PX + 'px' });
+      d.tabIndex = el.type === 'barcode' ? 0 : -1; d.dataset.id = el.id;
+      if (el.type === 'rect') { d.style.border = '1px solid #000'; d.style.pointerEvents = 'none'; }
+      else if (el.type === 'label') d.innerHTML = `<div class="txt static" style="font-size:${el.size * PX * 0.3528}px;font-weight:${el.bold ? 700 : 400};white-space:pre-line;line-height:1">${esc(el.text)}</div>`;
+      else if (el.type === 'expression') d.innerHTML = `<div class="txt" style="font-size:${Math.min(el.size, 10) * PX * 0.3528}px;font-weight:${el.bold ? 700 : 400}">{${esc(el.expr)}}</div>`;
+      else if (el.type === 'barcode') {
+        d.setAttribute('role', 'button'); d.setAttribute('aria-label', `Código de barras ${bySym[el.sym].label}`);
+        d.innerHTML = '<div class="calc">calculando…</div>';
+        const r = renderBarcode(el, false);
+        setTimeout(() => { d.innerHTML = r.html; }, 0);
+        if (r.issue) issues.push({ ...r.issue, id: el.id });
+        d.addEventListener('dragover', e => { if (dragField) { e.preventDefault(); e.stopPropagation(); d.style.outline = '2px solid var(--accent)'; } });
+        d.addEventListener('dragleave', () => d.style.outline = '');
+        d.addEventListener('drop', e => { if (dragField) { e.preventDefault(); e.stopPropagation(); el.valueKind = 'expression'; el.value = dragField; dragField = null; selected = new Set([el.id]); refresh(); } });
+      }
+      if (el.type !== 'rect') {
+        d.addEventListener('mousedown', e => { e.stopPropagation(); select(el, e.shiftKey || e.metaKey); startMove(e, el); });
+        d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { select(el, e.shiftKey); e.preventDefault(); } });
+      }
+      bd.appendChild(d);
+    }
+    sheet.appendChild(bd);
+  }
+  return issues;
+}
+function select(el, add) {
+  if (add) { selected.has(el.id) ? selected.delete(el.id) : selected.add(el.id); } else if (!selected.has(el.id) || selected.size > 1) selected = new Set([el.id]);
+  refresh();
+}
+function startMove(e, el) {
+  const sx = e.clientX, sy = e.clientY, ox = el.x, oy = el.y; let moved = false;
+  const mv = ev => { const dx = (ev.clientX - sx) / PX, dy = (ev.clientY - sy) / PX; if (Math.abs(dx) + Math.abs(dy) > .5) moved = true;
+    el.x = Math.round((ox + dx) * 2) / 2; el.y = Math.round((oy + dy) * 2) / 2; const d = sheet.querySelector(`[data-id="${el.id}"]`); if (d) { d.style.left = el.x * PX + 'px'; d.style.top = el.y * PX + 'px'; } };
+  const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (moved) renderProps(); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+}
+let dragSym = null, dragField = null;
+function onDrop(e, band, bd) {
+  const r = bd.getBoundingClientRect(); const x = Math.max(0, Math.round((e.clientX - r.left) / PX)), y = Math.max(0, Math.round((e.clientY - r.top) / PX));
+  if (dragSym) { insertBarcode(dragSym, band, x, y); dragSym = null; }
+}
+function insertBarcode(symId, band, x, y) {
+  const s = bySym[symId]; band = band || doc.bands[1];
+  const sq = s.cat === 'matrix'; const w = sq ? 24 : s.cat === 'stacked' ? 50 : 50, h = sq ? 24 : 15;
+  const el = BC(x ?? 6, y ?? 6, w, h, symId, { valueKind:'text', value: s.sample, hrt: s.cat === 'linear' });
+  band.elements.push(el); selected = new Set([el.id]); closeGallery(); refresh();
+  toast(`${s.label} inserido em "${band.title.split(' —')[0]}"`);
+}
+
+/* ======================= propriedades ======================= */
+const props = document.getElementById('props');
+function selEls() { return doc.bands.flatMap(b => b.elements).filter(e => selected.has(e.id)); }
+function common(els, k) { const v = els.map(e => e[k]); return v.every(x => x === v[0]) ? v[0] : undefined; }
+function renderProps() {
+  const els = selEls();
+  if (!els.length) { props.innerHTML = `<div class="section"><div class="section-title">Relatório</div><div class="section-body"><p class="muted small">Selecione um elemento. Dica: clique no barcode da área de testes, ou use ⇧+clique em dois barcodes para ver o estado misto.</p></div></div>`; return; }
+  const bcs = els.filter(e => e.type === 'barcode');
+  if (bcs.length !== els.length) { props.innerHTML = `<div class="section"><div class="section-title">${els.length} elementos</div><div class="section-body"><p class="muted small">Seleção mista: só posição e tamanho em comum (como no app atual).</p></div></div>`; return; }
+  const multi = bcs.length > 1; const el = bcs[0]; const s = bySym[el.sym];
+  const v = k => multi ? common(bcs, k) : el[k];
+  const mixedAttr = k => v(k) === undefined ? 'class="mixed-in" placeholder="—  (valores diferentes)"' : '';
+  const num = (k, label, step = .5, unit = 'mm') => `<label class="field"><span class="field-label">${label}</span><input type="number" step="${step}" data-k="${k}" value="${v(k) ?? ''}" ${mixedAttr(k)} aria-label="${label} (${unit})"></label>`;
+  const symSame = common(bcs, 'sym') !== undefined;
+  const rv = !multi ? resolveValue(el, false) : null;
+  const r = !multi ? renderBarcode(el, false) : null;
+  const err = r && r.issue && r.issue.sev === 'error' ? r.issue.msg : null;
+
+  let h = `<div class="section"><div class="section-title">${multi ? `${bcs.length} códigos de barras <span class="small" style="text-transform:none">(edição em lote)</span>` : 'Código de barras'}<span class="small mono" style="text-transform:none">${multi ? '' : el.id}</span></div><div class="section-body">`;
+  // simbologia
+  h += `<div class="field"><span class="field-label">Simbologia</span><div class="sym-picker">
+    <button class="sym-btn" id="symBtn" aria-haspopup="listbox" aria-expanded="false">${symSame ? `${esc(s.label)} <small class="muted">${esc(s.std)}</small>` : '<span class="mixed">— (simbologias diferentes)</span>'}<span class="rb-caret">▼</span></button>
+    <div class="sym-pop" id="symPop"><input type="search" id="symSearch" placeholder="Buscar (nome, sinônimo, norma)" aria-label="Buscar simbologia"><ul id="symList" role="listbox"></ul></div></div>
+    ${symSame && s.note ? `<span class="hint">ⓘ ${esc(s.note)}</span>` : ''}
+    ${symSame && s.profile ? `<span class="hint">Perfil de aplicação: valida o formato e usa o codificador base.</span>` : ''}
+    <span class="hint">Extensão: <span class="mono">${extOf(el.sym)}</span> · motor: <span class="mono">${symSame ? s.zint : '—'}</span></span></div>`;
+  // dados
+  if (!multi) {
+    h += `<div class="field"><span class="field-label">Dados</span>
+      <div class="seg" role="group" aria-label="Origem dos dados">
+        <button data-vk="text" aria-pressed="${el.valueKind === 'text'}">Texto fixo</button>
+        <button data-vk="expression" aria-pressed="${el.valueKind === 'expression'}">Campo / expressão</button>
+      </div>
+      <div class="row"><input id="valIn" class="${err ? 'invalid' : ''}" value="${esc(el.value)}" aria-invalid="${!!err}" aria-describedby="valMsg" ${el.valueKind === 'expression' ? 'list="exprList"' : ''} style="${el.valueKind === 'expression' ? 'font-family:var(--mono);font-size:12px;color:var(--accent)' : ''}">
+      ${el.valueKind === 'expression' ? '<button title="Editor de expressão">ƒx</button>' : ''}</div>
+      <datalist id="exprList">${FIELDS.map(([f]) => `<option value="Fields.${f}">`).join('')}<option value="Params.lote"></datalist>
+      <span id="valMsg" role="status">${err ? `<span class="inline-err">${esc(err)}</span>` : rv && rv.v ? `<span class="inline-ok">Válido${rv.sample ? ` · amostra: <span class="mono">${esc(rv.v.replace(/[\u0000-\u001f]/g, '·'))}</span>` : ''}</span>` : ''}</span>
+      ${s.gs1 ? '<span class="hint">GS1: use AIs entre parênteses, ex.: (01)09501101020917(10)ABC. O FNC1 e os verificadores são inseridos pelo motor.</span>' : ''}
+    </div>`;
+  }
+  h += `</div></div>`;
+
+  // tamanho
+  h += `<div class="section"><div class="section-title">Tamanho e posição</div><div class="section-body">
+    <div class="field"><span class="field-label">Modo de tamanho</span><div class="seg" role="group" aria-label="Modo de tamanho">
+      <button data-sm="xdim" aria-pressed="${v('sizeMode') === 'xdim'}">Por módulo (X)</button><button data-sm="fit" aria-pressed="${v('sizeMode') === 'fit'}">Ajustar à caixa</button><button data-sm="fit-stretch" aria-pressed="${v('sizeMode') === 'fit-stretch'}">Esticar</button></div></div>
+    <div class="grid2">${num('xdim','Módulo X (mm)', .01)}${num('h','Altura (mm)')}${num('x','X (mm)')}${num('y','Y (mm)')}${num('w','Largura (mm)')}</div>
+    ${v('sizeMode') === 'xdim' && !multi ? '<span class="hint">No modo X a largura é derivada: nº de módulos × X. Mínimo da simbologia: 0,19 mm (declarado pela extensão).</span>' : ''}
+    <label class="row"><input type="checkbox" data-kb="quiet" ${v('quiet') ? 'checked' : ''} ${v('quiet') === undefined ? 'data-mixed="1"' : ''}> Reservar zona de silêncio <span class="hint">(normativa)</span></label>
+    <div class="field"><span class="field-label">Rotação</span><div class="seg" role="group" aria-label="Rotação">${[0,90,180,270].map(a => `<button data-rot="${a}" aria-pressed="${v('rotation') === a}">${a}°</button>`).join('')}</div>${v('rotation') === undefined ? '<span class="hint mixed">valores diferentes</span>' : ''}</div>
+  </div></div>`;
+
+  // layout circular
+  if (symSame && s.circ) {
+    h += `<div class="section"><div class="section-title">Layout <span class="tag exp" style="text-transform:uppercase">Experimental</span></div><div class="section-body">
+      <div class="seg" role="group" aria-label="Layout"><button data-lay="linear" aria-pressed="${v('layout') === 'linear'}">Linear</button><button data-lay="circular" aria-pressed="${v('layout') === 'circular'}">Circular</button></div>
+      ${v('layout') === 'circular' ? `<div class="grid2">${num('inner','Raio interno (mm)')}${num('outer','Raio externo (mm)')}${num('start','Ângulo inicial (°)', 5, 'graus')}</div>
+      <span class="hint">Variante de renderização (não muda a codificação). Precisa de validação com leitor físico antes de sair de "experimental" (D-04).</span>` : ''}
+    </div></div>`;
+  }
+
+  // opções específicas
+  if (symSame) {
+    let sp = '';
+    if (s.id === 'qrcode') sp += `<label class="field"><span class="field-label">Correção de erro (ECC)</span><select data-k="ecc">${['L — 7 %','M — 15 %','Q — 25 %','H — 30 %'].map(o => `<option value="${o[0]}" ${v('ecc') === o[0] ? 'selected' : ''}>${o}</option>`).join('')}</select></label><label class="row"><input type="checkbox" data-kb="gs1" ${v('gs1') ? 'checked' : ''}> Modo GS1 (FNC1)</label>`;
+    if (s.id === 'datamatrix') sp += `<label class="field"><span class="field-label">Tamanho (linhas × colunas)</span><select data-k="dmSize">${['auto','10x10','12x12','14x14','16x16','18x18','20x20','22x22','24x24','8x18','8x32','12x26'].map(o => `<option ${v('dmSize') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label><label class="row"><input type="checkbox" data-kb="gs1" ${v('gs1') ? 'checked' : ''}> GS1 DataMatrix (FNC1)</label><label class="row"><input type="checkbox"> Permitir DMRE (retangular estendido)</label>`;
+    if (s.id === 'pdf417') sp += `<label class="field"><span class="field-label">Colunas de dados</span><select data-k="pdfCols">${['auto','2','3','4','5','6','8','10'].map(o => `<option ${v('pdfCols') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label><label class="field"><span class="field-label">Nível de segurança (ECC)</span><select><option>auto</option>${[0,1,2,3,4,5,6,7,8].map(n => `<option>${n}</option>`).join('')}</select></label>`;
+    if (['code39','code39ext','code93','code11','msi'].includes(s.id)) sp += `<label class="row"><input type="checkbox" data-kb="check" ${v('check') ? 'checked' : ''}> Incluir dígito verificador opcional</label>`;
+    if (['ean13','upca','ean8','upce'].includes(s.id)) sp += `<label class="field"><span class="field-label">Add-on</span><select><option>nenhum</option><option>2 dígitos</option><option>5 dígitos</option></select></label><span class="hint">Verificador calculado automaticamente se omitido.</span>`;
+    if (s.gs1) sp += '<span class="hint">Sintaxe GS1 validada (AIs, tamanhos e verificador do GTIN).</span>';
+    if (sp) h += `<div class="section"><div class="section-title">Opções de ${esc(s.label)}</div><div class="section-body">${sp}<span class="hint">Campos gerados do <span class="mono">inputSchema</span> da extensão.</span></div></div>`;
+  }
+
+  // HRT
+  if (symSame && (s.cat === 'linear' || s.cat === 'composite')) {
+    h += `<div class="section"><div class="section-title">Texto legível (HRT)</div><div class="section-body">
+      <label class="row"><input type="checkbox" data-kb="hrt" ${v('hrt') ? 'checked' : ''}> Mostrar texto legível</label>
+      ${v('hrt') ? `<div class="grid2"><label class="field"><span class="field-label">Posição</span><select data-k="hrtPos"><option value="below" ${v('hrtPos') === 'below' ? 'selected' : ''}>Abaixo</option><option value="above" ${v('hrtPos') === 'above' ? 'selected' : ''}>Acima</option></select></label>
+      <div class="field"><span class="field-label">Fonte</span><button id="fontBtn" class="sym-btn" style="font-size:12px">${esc(v('hrtFont') ?? '—')} <span class="rb-caret">▼</span></button></div></div>
+      ${!multi ? `<label class="field"><span class="field-label">Texto alternativo (opcional)</span><input data-k="hrtText" value="${esc(el.hrtText)}" placeholder="padrão: os dados codificados"></label>` : ''}` : ''}
+    </div></div>`;
+  }
+
+  // aparência
+  h += `<div class="section"><div class="section-title">Aparência</div><div class="section-body"><div class="grid2">
+    <label class="field"><span class="field-label">Cor das barras</span><input type="color" data-k="fg" value="${v('fg') ?? '#000000'}"></label>
+    <label class="field"><span class="field-label">Fundo</span><span class="row"><input type="color" data-k="bg" value="${v('bg') || '#ffffff'}"><button class="link" data-clearbg>sem fundo</button></span></label></div>
+    <label class="field"><span class="field-label">Visível quando (expressão)</span><input class="mono" placeholder="ex.: Fields.quantity > 0"></label>
+  </div></div>`;
+  props.innerHTML = h;
+  wireProps(bcs);
+}
+function wireProps(bcs) {
+  const set = (k, val) => { bcs.forEach(e => e[k] = val); cache.clear(); refresh(); };
+  props.querySelectorAll('input[data-k], select[data-k]').forEach(i => i.addEventListener('change', () => {
+    const k = i.dataset.k; let val = i.type === 'number' ? parseFloat(i.value) : i.value;
+    if (i.type === 'number' && isNaN(val)) return; set(k, val);
+  }));
+  props.querySelectorAll('input[data-kb]').forEach(i => { if (i.dataset.mixed) i.indeterminate = true; i.addEventListener('change', () => set(i.dataset.kb, i.checked)); });
+  props.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', () => set('rotation', +b.dataset.rot)));
+  props.querySelectorAll('[data-sm]').forEach(b => b.addEventListener('click', () => set('sizeMode', b.dataset.sm)));
+  props.querySelectorAll('[data-lay]').forEach(b => b.addEventListener('click', () => { bcs.forEach(e => { if (b.dataset.lay === 'circular' && e.h < 30) { e.w = Math.max(e.w, 36); e.h = 36; } }); set('layout', b.dataset.lay); }));
+  props.querySelectorAll('[data-vk]').forEach(b => b.addEventListener('click', () => { const e = bcs[0]; if (e.valueKind === b.dataset.vk) return; e.valueKind = b.dataset.vk; e.value = e.valueKind === 'text' ? (resolveValue(e, true).v || bySym[e.sym].sample) : 'Fields.part_no'; refresh(); }));
+  const cb = props.querySelector('[data-clearbg]'); if (cb) cb.addEventListener('click', () => set('bg', ''));
+  const vi = document.getElementById('valIn');
+  if (vi) { let t; vi.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { bcs[0].value = vi.value; cache.clear(); const pos = vi.selectionStart; refresh(); const n = document.getElementById('valIn'); n.focus(); n.setSelectionRange(pos, pos); }, 250); }); }
+  const fb = document.getElementById('fontBtn'); if (fb) fb.addEventListener('click', () => openFonts(bcs));
+  // seletor de simbologia
+  const btn = document.getElementById('symBtn'), pop = document.getElementById('symPop'), q = document.getElementById('symSearch'), ul = document.getElementById('symList');
+  const fill = () => {
+    const t = q.value.trim().toLowerCase(); let html = '';
+    for (const c in CATS) { const items = SYMS.filter(s => s.cat === c && match(s, t)); if (!items.length) continue;
+      html += `<li class="grp">${CATS[c]}</li>` + items.map(s => `<li role="option" tabindex="-1" data-sym="${s.id}">${esc(s.label)} ${s.profile ? '<span class="tag ext">perfil</span>' : ''}<small>${esc(hit(s, t) || s.std)}</small></li>`).join(''); }
+    ul.innerHTML = html || '<li class="muted">Nenhuma simbologia. Veja as extensões desativadas.</li>';
+    ul.querySelectorAll('[data-sym]').forEach(li => li.addEventListener('click', () => { bcs.forEach(e => { e.sym = li.dataset.sym; if (e.valueKind === 'text') e.value = bySym[e.sym].sample; if (bySym[e.sym].cat === 'matrix') { e.w = e.h = Math.min(e.w, e.h, 24); } e.layout = bySym[e.sym].circ ? e.layout : 'linear'; }); cache.clear(); refresh(); }));
+  };
+  btn.addEventListener('click', () => { const o = !pop.classList.contains('open'); pop.classList.toggle('open', o); btn.setAttribute('aria-expanded', o); if (o) { fill(); q.focus(); } });
+  q.addEventListener('input', fill);
+  q.addEventListener('keydown', e => { if (e.key === 'Escape') { pop.classList.remove('open'); btn.focus(); } if (e.key === 'Enter') { const f = ul.querySelector('[data-sym]'); if (f) f.click(); } });
+}
+function match(s, t) { return !t || [s.label, s.std, s.zint, ...(s.aliases || [])].some(x => x.toLowerCase().includes(t)); }
+function hit(s, t) { if (!t) return ''; const a = (s.aliases || []).find(x => x.toLowerCase().includes(t)); return a ? 'sinônimo: ' + a : ''; }
+
+/* ======================= galeria ======================= */
+const gal = document.getElementById('gallery'); let galCat = 'all';
+function renderGallery() {
+  const t = document.getElementById('galSearch').value.trim().toLowerCase();
+  document.getElementById('galCats').innerHTML = [['all','Todas'], ...Object.entries(CATS)].map(([k, l]) => `<button class="chip ${galCat === k ? 'on' : ''}" data-cat="${k}" aria-pressed="${galCat === k}">${l}</button>`).join('');
+  let html = '';
+  for (const c in CATS) {
+    if (galCat !== 'all' && galCat !== c) continue;
+    const items = SYMS.filter(s => s.cat === c && match(s, t));
+    if (c === 'postal') { if (galCat === 'postal' || t.includes('post')) html += `<div class="gal-sec">${CATS[c]}</div><div class="gal-item" style="grid-column:1/-1;cursor:default"><b>Sem simbologias postais ativas</b><small>A extensão "Postal (ACME)" está desativada. Ative em Extensões.</small></div>`; continue; }
+    if (!items.length) continue;
+    html += `<div class="gal-sec">${CATS[c]}</div>` + items.map(s => `<button class="gal-item" draggable="true" data-sym="${s.id}" title="${esc(s.std)}"><b>${esc(s.label)} ${s.profile ? '<span class="tag ext">perfil</span>' : ''}</b><small>${esc(hit(s, t) || s.std)}</small></button>`).join('');
+  }
+  const list = document.getElementById('galList'); list.innerHTML = html || '<p class="muted">Nada encontrado.</p>';
+  list.querySelectorAll('[data-sym]').forEach(b => { b.addEventListener('click', () => insertBarcode(b.dataset.sym)); b.addEventListener('dragstart', () => { dragSym = b.dataset.sym; setTimeout(closeGallery, 0); }); });
+  document.querySelectorAll('#galCats [data-cat]').forEach(b => b.addEventListener('click', () => { galCat = b.dataset.cat; renderGallery(); }));
+}
+function openGallery() { const r = document.getElementById('btnGallery').getBoundingClientRect(); Object.assign(gal.style, { position: 'fixed', top: r.bottom + 4 + 'px', left: Math.max(8, r.left - 260) + 'px' }); gal.classList.add('open'); document.getElementById('btnGallery').setAttribute('aria-expanded', 'true'); renderGallery(); document.getElementById('galSearch').focus(); }
+function closeGallery() { gal.classList.remove('open'); document.getElementById('btnGallery').setAttribute('aria-expanded', 'false'); }
+document.getElementById('btnGallery').addEventListener('click', () => gal.classList.contains('open') ? closeGallery() : openGallery());
+document.getElementById('galClose').addEventListener('click', closeGallery);
+document.getElementById('galSearch').addEventListener('input', renderGallery);
+gal.addEventListener('keydown', e => { if (e.key === 'Escape') { closeGallery(); document.getElementById('btnGallery').focus(); } });
+document.querySelectorAll('.rb-btn[data-sym]').forEach(b => { b.addEventListener('click', () => insertBarcode(b.dataset.sym)); b.addEventListener('dragstart', () => dragSym = b.dataset.sym); });
+
+/* ======================= campos (arrastar para vincular) ======================= */
+document.getElementById('fieldTree').innerHTML = FIELDS.map(([f, v]) => `<li><div class="rtree-row" draggable="true" data-field="Fields.${f}"><span class="rtree-icon">ƒ</span>${f}<span class="rtree-detail">${esc(v)}</span></div></li>`).join('');
+document.querySelectorAll('[data-field]').forEach(r => r.addEventListener('dragstart', () => { dragField = r.dataset.field; dragSym = null; }));
+
+/* ======================= extensões ======================= */
+let extSel = EXTS[0].id;
+function extState(e) { return e.state === 'bad' ? 'bad' : disabledExt.has(e.id) ? 'off' : 'on'; }
+const STATE_TXT = { on: 'Ativa', off: 'Desativada', bad: 'Com erro' };
+function renderExt() {
+  document.getElementById('extList').innerHTML = EXTS.map(e => `<li class="ext-item" role="option" tabindex="0" aria-selected="${e.id === extSel}" data-ext="${e.id}">
+    <span class="ext-logo" aria-hidden="true">${e.kind === 'font-encoder' ? 'Aa' : e.id === 'contoso.iqr' ? 'iQ' : '|||'}</span>
+    <span><b>${esc(e.name)}</b> <span class="small muted">${e.ver}</span><br><span class="small muted">${e.id} · ${e.origin}</span></span>
+    <span class="state ${extState(e)}">${STATE_TXT[extState(e)]}</span></li>`).join('');
+  document.querySelectorAll('[data-ext]').forEach(li => { const go = () => { extSel = li.dataset.ext; renderExt(); }; li.addEventListener('click', go); li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
+  const e = EXTS.find(x => x.id === extSel); const st = extState(e);
+  const symRows = e.id === 'nova.barcode-zint' ? SYMS.slice(0, 8).map(s => `<tr><td>${esc(s.label)}</td><td class="mono">${s.zint}</td><td>${esc(s.std)}</td><td>${s.wave}</td></tr>`).join('') + `<tr><td colspan="4" class="muted">… mais ${SYMS.length - 8} simbologias</td></tr>`
+    : e.id === 'nova.barcode-fonts' ? ['Code 39','Code 128','EAN/UPC','ITF'].map(n => `<tr><td>${n} (fonte)</td><td class="mono">font-encoder</td><td>—</td><td>10</td></tr>`).join('')
+    : e.id === 'acme.postal' ? ['POSTNET','PLANET','RM4SCC','KIX','USPS IMB','Australia Post'].map(n => `<tr><td>${n}</td><td class="mono">—</td><td>normas postais</td><td>—</td></tr>`).join('')
+    : `<tr><td>iQR Code</td><td class="mono">—</td><td>proprietária</td><td>—</td></tr>`;
+  document.getElementById('extDetail').innerHTML = `
+    <div class="row" style="margin-bottom:8px"><h3 style="margin:0">${esc(e.name)}</h3><span class="state ${st}">${STATE_TXT[st]}</span><span class="spacer"></span>
+      ${e.state === 'bad' ? '<button disabled title="Corrija o erro e recarregue">Ativar</button>' : `<button id="extToggle" ${e.builtin ? 'title="Embutida: pode ser desativada, não removida"' : ''}>${st === 'on' ? 'Desativar' : 'Ativar'}</button>`}
+      ${e.builtin ? '' : '<button class="danger">Remover…</button>'}</div>
+    ${e.error ? `<div class="diag" role="alert"><b>Extensão inválida.</b> ${esc(e.error).replace(/\n/g, '<br>')}</div><br>` : ''}
+    <p style="margin-top:0">${esc(e.desc)}</p>
+    <dl class="kv"><dt>Identificador</dt><dd class="mono">${e.id}</dd><dt>Versão</dt><dd>${e.ver}</dd><dt>Publicador</dt><dd>${e.pub}</dd>
+      <dt>Licença</dt><dd><b>${e.lic}</b> <button class="link">ver LICENSE</button></dd><dt>Tipo</dt><dd class="mono">${e.kind}</dd>
+      <dt>Origem</dt><dd class="mono">${e.origin}</dd><dt>Integridade</dt><dd class="${e.state === 'bad' ? 'err' : 'ok'}">${e.integrity}</dd>
+      <dt>Compatibilidade</dt><dd>novaReport ^0.2.0 · extensionApi 1 <span class="ok">✔</span></dd><dt>Sandbox</dt><dd>sem rede, arquivos ou relógio · fuel e 64 MiB por chamada</dd><dt>Tamanho</dt><dd>${e.size}</dd></dl>
+    <h4 style="margin:12px 0 4px">Contribui (${e.syms})</h4>
+    <table class="tbl"><thead><tr><th>Simbologia</th><th>Motor</th><th>Norma</th><th>Onda</th></tr></thead><tbody>${symRows}</tbody></table>
+    <details style="margin-top:10px"><summary>Manifesto (extension.json)</summary><pre class="manifest">${esc(JSON.stringify({ id: e.id, displayName: e.name, version: e.ver, publisher: e.pub, license: e.lic, engines: { novaReport: '^0.2.0', extensionApi: '1' }, kind: e.kind, main: e.kind === 'font-encoder' ? 'encoder.wasm' : 'encoder.wasm', integrity: e.integrity.split(' ')[0], contributes: { symbologies: ['…'] } }, null, 2))}</pre></details>`;
+  const tg = document.getElementById('extToggle');
+  if (tg) tg.addEventListener('click', () => { disabledExt.has(e.id) ? disabledExt.delete(e.id) : disabledExt.add(e.id); cache.clear(); renderExt(); refresh(); toast(`${e.name}: ${disabledExt.has(e.id) ? 'desativada. Os barcodes dela viram placeholder, sem perder dados.' : 'ativada.'}`); });
+}
+function openModal(id) { const m = document.getElementById(id); m.classList.add('open'); m._ret = document.activeElement; setTimeout(() => (m.querySelector('[role=option],input,button') || m).focus(), 0); }
+function closeModal(m) { m.classList.remove('open'); if (m._ret) m._ret.focus(); }
+document.querySelectorAll('.modal-backdrop').forEach(m => { m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(m); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(m); }); });
+const openExt = () => { renderExt(); openModal('extModal'); };
+document.getElementById('btnExtensions2').addEventListener('click', openExt);
+document.getElementById('stExt').addEventListener('click', openExt);
+document.getElementById('extReload').addEventListener('click', () => toast('Extensões recarregadas: 4 encontradas, 1 com erro.'));
+
+/* ======================= fontes ======================= */
+let fontTarget = [];
+function openFonts(els) { fontTarget = els; document.getElementById('fontSearch').value = ''; renderFonts(); openModal('fontModal'); }
+function renderFonts() {
+  const t = document.getElementById('fontSearch').value.toLowerCase(); const groups = { 'embutida':'Embutidas', 'sistema':'Sistema', 'fonts/':'Projeto — ./fonts', 'extensão':'Extensões' };
+  let html = ''; for (const g in groups) { const it = FONTS.filter(f => f.src === g && f.f.toLowerCase().includes(t)); if (!it.length) continue;
+    html += `<li class="grp">${groups[g]}</li>` + it.map(f => `<li role="option" tabindex="0" data-font="${f.f}"><span style="font-family:'${f.f}'">${f.f}</span><span>${f.lic ? `<small>${f.lic}</small> ` : ''}<span class="src">${f.src}</span></span></li>`).join(''); }
+  const ul = document.getElementById('fontList'); ul.innerHTML = html;
+  ul.querySelectorAll('[data-font]').forEach(li => { const go = () => { fontTarget.forEach(e => e.hrtFont = li.dataset.font); closeModal(document.getElementById('fontModal')); cache.clear(); refresh(); }; li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); li.title = FONTS.find(f => f.f === li.dataset.font).path || ''; });
+}
+document.getElementById('fontSearch').addEventListener('input', renderFonts);
+
+/* ======================= preview ======================= */
+function renderPreview() {
+  const pages = document.getElementById('pvPages'); const scale = 4.2; const warns = [];
+  const page = document.createElement('div'); page.className = 'page';
+  Object.assign(page.style, { width: doc.page.w * scale + 'px', height: doc.page.h * scale + 'px', position: 'relative', borderRadius: '10px', overflow: 'hidden' });
+  for (const el of doc.bands[0].elements) {
+    const d = document.createElement('div'); Object.assign(d.style, { position: 'absolute', left: el.x * scale + 'px', top: el.y * scale + 'px', width: el.w * scale + 'px', height: el.h * scale + 'px' });
+    if (el.type === 'rect') d.style.border = '1.5px solid #000';
+    else if (el.type === 'label') d.innerHTML = `<div style="font:${el.bold ? 700 : 400} ${el.size * scale * .3528}px Arial, Helvetica, sans-serif;white-space:pre-line;line-height:1.05">${esc(el.text)}</div>`;
+    else if (el.type === 'expression') { let v = el.expr.startsWith('FORMAT_DATE') ? '06Nov2023' : ROW[el.expr.replace('Fields.', '')] ?? ''; d.innerHTML = `<div style="font:${el.bold ? 700 : 400} ${el.size * scale * .3528}px Arial, Helvetica, sans-serif;white-space:nowrap;line-height:1">${esc(v)}</div>`; }
+    else if (el.type === 'barcode') { const r = renderBarcode(el, true); d.innerHTML = r.html; d.querySelectorAll('svg').forEach(s => { s.style.width = '100%'; s.style.height = '100%'; s.setAttribute('preserveAspectRatio', 'none'); }); if (r.issue) warns.push(`${el.id}: ${r.issue.msg}`); }
+    page.appendChild(d);
+  }
+  pages.innerHTML = ''; pages.appendChild(page);
+  const pw = document.getElementById('pvWarn'); pw.hidden = !warns.length; pw.innerHTML = warns.length ? '⚠ Avisos do render (linha 1): ' + warns.map(esc).join(' · ') : '';
+}
+function setMode(m) {
+  const pv = m === 'preview';
+  document.getElementById('center').style.display = pv ? 'none' : '';
+  document.getElementById('preview').classList.toggle('open', pv);
+  document.querySelector('.left').style.display = pv ? 'none' : ''; document.querySelector('.right').style.display = pv ? 'none' : '';
+  document.getElementById('workspace').style.gridTemplateColumns = pv ? '1fr' : '';
+  document.getElementById('modeDesign').classList.toggle('active', !pv); document.getElementById('modePreview').classList.toggle('active', pv);
+  document.getElementById('modeDesign').setAttribute('aria-pressed', !pv); document.getElementById('modePreview').setAttribute('aria-pressed', pv);
+  if (pv) renderPreview();
+}
+document.getElementById('modeDesign').addEventListener('click', () => setMode('design'));
+document.getElementById('modePreview').addEventListener('click', () => setMode('preview'));
+
+/* ======================= roteiro ======================= */
+const TASKS = [
+  'Insira um <b>Code 128</b> pelo Ribbon (Inserir → Códigos de barras) arrastando-o para a área de testes.',
+  'Abra <b>Mais ▼</b>, busque "<b>Matrix 2 of 5</b>" e confirme que aparece "Standard 2 of 5" como sinônimo. Insira um <b>QR Code</b> da categoria 2D Matriz.',
+  'Selecione o QR: troque a <b>correção de erro</b> para H e vincule-o ao campo <span class="mono">part_no</span> arrastando o campo da árvore à esquerda. Note o selo "amostra".',
+  'Selecione o Code 128 da área de testes e troque a simbologia para <b>EAN-13</b> com o valor <span class="mono">12A4</span>: confira o erro inline e o placeholder no canvas. Corrija para <span class="mono">789123456789</span>.',
+  'Selecione o barcode circular (Code 93) e altere o <b>raio interno</b> para 3 mm: veja o erro de módulo mínimo. Volte para 7 mm.',
+  'Com ⇧+clique selecione <b>dois barcodes</b> de alturas diferentes: confira o estado misto e mude a rotação dos dois para 90°.',
+  'Ative o HRT de um linear e troque a <b>fonte</b>: confirme que "OCR-B" vem de <span class="mono">./fonts</span> e as fontes "Nova Barcode" vêm de uma extensão.',
+  'Abra <b>Extensões</b> (Ribbon ou barra de status): veja a extensão com erro de integridade, desative "Barcodes (Zint)" e observe os placeholders. Reative. Por fim, clique em <b>Pré-visualizar</b> e compare com a etiqueta de referência.',
+];
+document.getElementById('scriptList').innerHTML = TASKS.map((t, i) => `<li><label><input type="checkbox" aria-label="Tarefa ${i + 1} concluída"><span>${t}</span></label></li>`).join('');
+const sc = document.getElementById('script');
+document.getElementById('btnScript').addEventListener('click', e => { const o = !sc.classList.contains('open'); sc.classList.toggle('open', o); e.currentTarget.setAttribute('aria-expanded', o); });
+document.getElementById('scriptClose').addEventListener('click', () => { sc.classList.remove('open'); document.getElementById('btnScript').setAttribute('aria-expanded', 'false'); });
+
+/* ======================= status / util ======================= */
+function toast(t) { let d = document.getElementById('toast'); if (!d) { d = document.createElement('div'); d.id = 'toast'; d.setAttribute('role', 'status'); Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '40px', transform: 'translateX(-50%)', padding: '8px 16px', borderRadius: '8px', background: '#0f172a', color: '#fff', zIndex: 90, maxWidth: '70vw' }); document.body.appendChild(d); } d.textContent = t; d.style.display = 'block'; clearTimeout(d._t); d._t = setTimeout(() => d.style.display = 'none', 3200); }
+function refresh() {
+  const issues = renderCanvas(); renderProps();
+  const n = doc.bands.reduce((a, b) => a + b.elements.length, 0);
+  document.getElementById('stCount').textContent = `${n} elementos · ${doc.bands.length} bandas`;
+  const errs = issues.filter(i => i.sev === 'error').length, ws = issues.filter(i => i.sev === 'warning').length;
+  const si = document.getElementById('stIssues'); si.className = 'issues ' + (errs ? 'has-errors' : ws ? 'has-warnings' : 'clean');
+  si.textContent = errs ? `✖ ${errs} erro(s)` + (ws ? ` · ${ws} aviso(s)` : '') : ws ? `⚠ ${ws} aviso(s)` : '✔ válido';
+  si.title = issues.map(i => `${i.id}: ${i.msg}`).join('\n');
+  const act = EXTS.filter(e => extState(e) === 'on').length, bad = EXTS.filter(e => e.state === 'bad').length;
+  document.getElementById('stExtTxt').textContent = `${act} extensões ativas` + (bad ? ` · ${bad} com erro` : '');
+}
+document.addEventListener('keydown', e => { if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.classList.contains('el')) { doc.bands.forEach(b => b.elements = b.elements.filter(x => !selected.has(x.id))); selected.clear(); refresh(); } });
+window.addEventListener('load', () => {
+  if (!hasBwip()) toast('bwip-js não carregou (sem internet?). Os símbolos aparecem como placeholder.');
+  refresh();
+  // atalhos para revisão: #preview, #extensoes, #galeria, #multi, #erro
+  const h = location.hash.slice(1);
+  if (h === 'preview') setMode('preview');
+  if (h === 'extensoes') { extSel = 'contoso.iqr'; openExt(); }
+  if (h === 'galeria') openGallery();
+  if (h === 'multi') { selected = new Set(doc.bands[1].elements.slice(0, 2).map(e => e.id)); refresh(); }
+  if (h === 'erro') { const e = doc.bands[1].elements[0]; e.sym = 'ean13'; e.value = '12A4'; refresh(); }
+});
+</script>
+</body>
+</html>

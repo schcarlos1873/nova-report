@@ -4,7 +4,11 @@
 //! nova-report render <arquivo.nrep> [-o saída] [-f pdf|xlsx|csv|typ] [-p nome=valor]... [--system-fonts]
 //! nova-report validate <arquivo.nrep>
 //! nova-report drivers
+//! nova-report extensions list [--json] [--extensions-dir <pasta>]... [--no-user-extensions]
+//! nova-report extensions validate <pasta> [--json]
 //! ```
+//! Extensões e fontes: `--extensions-dir` → `<pasta do .nrep>/extensions|fonts` → dados do
+//! usuário (`NOVA_REPORT_HOME` ou `<dados>/NovaReport`) → embutidas. Mesma lógica do desktop.
 //! Conexões salvas: `NOVA_CONNECTIONS` → `./connections.json` → as do desktop (diretório de config do SO).
 //! Segredos: `NOVA_SECRET_<ALIAS>` → cofre do SO (o mesmo usado pelo desktop).
 
@@ -19,15 +23,19 @@ use nova_application::{DocumentService, ExportFormat, RenderService};
 use nova_connectors::ConnectorRegistry;
 use nova_connectors::store::{FsReportRepository, JsonProfileRepository};
 use nova_connectors::vault::{CachedVault, ChainVault, MemoryVault, OsKeyringVault};
-use nova_domain::ports::CredentialVault;
+use nova_domain::ports::{BarcodeEncoder, CredentialVault};
 use nova_domain::report::Severity;
-use nova_engine::render::{FontLibrary, ReportCompiler};
+use nova_engine::render::{ExtraFont, FontLibrary, ReportCompiler};
+use nova_extensions::{EnvironmentOptions, ExtensionRegistry, ExtensionState};
 
 const USAGE: &str = "uso:
   nova-report render <arquivo.nrep> [-o saída] [-f pdf|xlsx|csv|typ] [-p nome=valor]... [--system-fonts]
+                     [--extensions-dir <pasta>]... [--no-user-extensions]
   nova-report validate <arquivo.nrep>
   nova-report svg <arquivo.nrep> <diretório> [-p nome=valor]...
   nova-report drivers
+  nova-report extensions list [--json] [--extensions-dir <pasta>]... [--no-user-extensions]
+  nova-report extensions validate <pasta> [--json]
 
 conexões: NOVA_CONNECTIONS, ./connections.json ou as salvas no desktop
 senhas:   NOVA_SECRET_<ALIAS> ou o cofre do sistema (Keychain/Credential Manager/Secret Service)";
@@ -39,6 +47,7 @@ async fn main() -> ExitCode {
         Some("render") => render(&args[1..]).await,
         Some("validate") => validate(&args[1..]),
         Some("svg") => svg_pages(&args[1..]).await,
+        Some("extensions") => return extensions(&args[1..]),
         Some("drivers") => {
             for d in ConnectorRegistry::with_builtin_drivers().drivers() {
                 println!("{:<10} {:<10} {}", d.id, d.tier, d.name);
@@ -58,7 +67,13 @@ async fn main() -> ExitCode {
 
 fn validate(args: &[String]) -> Result<(), String> {
     let path = args.first().ok_or(USAGE)?;
-    let docs = DocumentService::new(Arc::new(FsReportRepository));
+    let ext = EnvironmentOptions {
+        explicit_dirs: Vec::new(),
+        project_dir: Path::new(path).parent().map(Path::to_path_buf),
+        include_user: true,
+    };
+    let env = nova_extensions::load_environment(&ext, env!("CARGO_PKG_VERSION"));
+    let docs = DocumentService::new(Arc::new(FsReportRepository)).with_barcodes(Arc::new(env.registry));
     let (_, issues) = docs.open(Path::new(path)).map_err(|e| e.user_message())?;
     for i in &issues {
         println!("{i}");
@@ -69,7 +84,7 @@ fn validate(args: &[String]) -> Result<(), String> {
 }
 
 /// Composição dos serviços para execução headless.
-fn compose(system_fonts: bool) -> Result<(RenderService, DocumentService), String> {
+fn compose(system_fonts: bool, ext: &EnvironmentOptions) -> Result<(RenderService, DocumentService), String> {
     let env_vault = Arc::new(MemoryVault::default());
     for (k, v) in std::env::vars() {
         if let Some(alias) = k.strip_prefix("NOVA_SECRET_") {
@@ -78,9 +93,19 @@ fn compose(system_fonts: bool) -> Result<(RenderService, DocumentService), Strin
     }
     let vault = Arc::new(ChainVault::new(vec![env_vault, Arc::new(CachedVault::new(Arc::new(OsKeyringVault::new())))]));
     let resolver = ConnectionResolver::new(Arc::new(JsonProfileRepository::new(profiles_path())), vault);
-    let fonts = Arc::new(FontLibrary::load(system_fonts));
-    let render = RenderService::new(Arc::new(ConnectorRegistry::with_builtin_drivers()), resolver, ReportCompiler::new(fonts));
-    Ok((render, DocumentService::new(Arc::new(FsReportRepository))))
+    let env = nova_extensions::load_environment(ext, env!("CARGO_PKG_VERSION"));
+    let extra = env.fonts.into_iter().map(|f| ExtraFont { origin: f.origin, name: f.name, data: f.data }).collect();
+    let fonts = Arc::new(FontLibrary::load_with(system_fonts, extra));
+    for w in env.warnings.iter().chain(fonts.warnings()) {
+        eprintln!("aviso: {w}");
+    }
+    for e in env.registry.infos().iter().filter(|e| e.state == ExtensionState::Error) {
+        eprintln!("aviso: extensão {} com erro: {}", e.id, first_error(e));
+    }
+    let barcodes: Arc<dyn BarcodeEncoder> = Arc::new(env.registry);
+    let render = RenderService::new(Arc::new(ConnectorRegistry::with_builtin_drivers()), resolver, ReportCompiler::new(fonts))
+        .with_barcodes(barcodes.clone());
+    Ok((render, DocumentService::new(Arc::new(FsReportRepository)).with_barcodes(barcodes)))
 }
 
 /// `NOVA_CONNECTIONS` → `./connections.json` → arquivo do desktop (mesmo `app_config_dir` do Tauri).
@@ -109,7 +134,8 @@ async fn svg_pages(args: &[String]) -> Result<(), String> {
             params.insert(k.to_string(), serde_json::Value::String(v.to_string()));
         }
     }
-    let (render, docs) = compose(true)?;
+    let ext = EnvironmentOptions { explicit_dirs: Vec::new(), project_dir: input.parent().map(Path::to_path_buf), include_user: true };
+    let (render, docs) = compose(true, &ext)?;
     let (def, _) = docs.open(&input).map_err(|e| e.user_message())?;
     let res = render.preview(&def, &params, input.parent().map(Path::to_path_buf), false).await.map_err(|e| e.user_message())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -129,6 +155,7 @@ async fn render(args: &[String]) -> Result<(), String> {
     let mut format = None;
     let mut params = HashMap::new();
     let mut system_fonts = false;
+    let mut ext = EnvironmentOptions { include_user: true, ..Default::default() };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -148,6 +175,10 @@ async fn render(args: &[String]) -> Result<(), String> {
                 params.insert(k.to_string(), serde_json::Value::String(v.to_string()));
             }
             "--system-fonts" => system_fonts = true,
+            "--extensions-dir" | "--extensions" => {
+                ext.explicit_dirs.push(it.next().map(PathBuf::from).ok_or("--extensions-dir exige uma pasta")?)
+            }
+            "--no-user-extensions" => ext.include_user = false,
             other if input.is_none() => input = Some(PathBuf::from(other)),
             other => return Err(format!("argumento desconhecido: {other}\n{USAGE}")),
         }
@@ -163,7 +194,8 @@ async fn render(args: &[String]) -> Result<(), String> {
         .unwrap_or(ExportFormat::Pdf);
     let output = output.unwrap_or_else(|| input.with_extension(format.extension()));
 
-    let (render, docs) = compose(system_fonts)?;
+    ext.project_dir = input.parent().map(Path::to_path_buf);
+    let (render, docs) = compose(system_fonts, &ext)?;
 
     let started = std::time::Instant::now();
     let (def, _) = docs.open(&input).map_err(|e| e.user_message())?;
@@ -172,4 +204,94 @@ async fn render(args: &[String]) -> Result<(), String> {
     std::fs::write(&output, &bytes).map_err(|e| format!("{}: {e}", output.display()))?;
     println!("{} gerado ({} bytes) em {} ms", output.display(), bytes.len(), started.elapsed().as_millis());
     Ok(())
+}
+
+fn first_error(e: &nova_extensions::ExtensionInfo) -> String {
+    e.diagnostics.iter().find(|d| d.is_error()).map(|d| d.message.clone()).unwrap_or_default()
+}
+
+fn state_label(s: ExtensionState) -> &'static str {
+    match s {
+        ExtensionState::Active => "ativa",
+        ExtensionState::Disabled => "desativada",
+        ExtensionState::Blocked => "bloqueada",
+        ExtensionState::Error => "com erro",
+        ExtensionState::Shadowed => "sobreposta",
+    }
+}
+
+fn print_extension(e: &nova_extensions::ExtensionInfo) {
+    println!("{} {}  [{}]  {} · {}", e.id, e.version, state_label(e.state), e.origin.label(), e.location);
+    if !e.license.is_empty() {
+        println!("  {} · {} · licença {}", e.display_name, e.kind, e.license);
+    }
+    for s in &e.symbologies {
+        println!("  simbologia {} ({}){}", s.id, s.label, if s.experimental { " [experimental]" } else { "" });
+    }
+    for f in &e.fonts {
+        println!("  fonte {} ({})", f.family, f.path);
+    }
+    for d in &e.diagnostics {
+        println!("  {d}");
+    }
+}
+
+/// `extensions list|validate`. Códigos de saída: 0 ok, 1 uso, 3 extensão inválida (SRS §5.5).
+fn extensions(args: &[String]) -> ExitCode {
+    let usage = |m: &str| {
+        eprintln!("{m}\n{USAGE}");
+        ExitCode::from(1)
+    };
+    let json = args.iter().any(|a| a == "--json");
+    match args.first().map(String::as_str) {
+        Some("list") => {
+            let mut opts = EnvironmentOptions {
+                explicit_dirs: Vec::new(),
+                project_dir: std::env::current_dir().ok(),
+                include_user: true,
+            };
+            let mut it = args[1..].iter();
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--json" => {}
+                    "--no-user-extensions" => opts.include_user = false,
+                    "--extensions-dir" | "--extensions" => match it.next() {
+                        Some(d) => opts.explicit_dirs.push(PathBuf::from(d)),
+                        None => return usage("--extensions-dir exige uma pasta"),
+                    },
+                    other => return usage(&format!("argumento desconhecido: {other}")),
+                }
+            }
+            let env = nova_extensions::load_environment(&opts, env!("CARGO_PKG_VERSION"));
+            let infos = env.registry.infos();
+            if json {
+                println!("{}", serde_json::to_string_pretty(&infos).expect("lista serializável"));
+            } else {
+                if infos.is_empty() {
+                    println!("nenhuma extensão encontrada");
+                }
+                for e in &infos {
+                    print_extension(e);
+                }
+                for w in &env.warnings {
+                    eprintln!("aviso: {w}");
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Some("validate") => {
+            let Some(dir) = args[1..].iter().find(|a| !a.starts_with("--")) else {
+                return usage("informe a pasta da extensão");
+            };
+            let report = ExtensionRegistry::validate_dir(Path::new(dir), env!("CARGO_PKG_VERSION"));
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report).expect("relatório serializável"));
+            } else {
+                print_extension(&report.extension);
+                println!("{}", if report.valid { "extensão válida" } else { "extensão inválida" });
+            }
+            if report.valid { ExitCode::SUCCESS } else { ExitCode::from(3) }
+        }
+        _ => usage("subcomando de extensions: list ou validate"),
+    }
 }

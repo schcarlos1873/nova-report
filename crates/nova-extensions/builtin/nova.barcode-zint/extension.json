@@ -1,0 +1,77 @@
+{
+  "id": "nova.barcode-zint",
+  "displayName": "Barcodes (Zint)",
+  "description": "Zint 2.16.0 (libzint, BSD-3-Clause) compilado para WASM em tools/zint-wasm. Fase 5: simbologias piloto Code 128, QR Code e Data Matrix; as demais entram por ondas na fase 7.",
+  "version": "1.0.0",
+  "publisher": "nova",
+  "license": "BSD-3-Clause AND MIT",
+  "engines": { "novaReport": ">=0.1.0", "extensionApi": "1" },
+  "kind": "wasm-encoder",
+  "main": "encoder.wasm",
+  "integrity": "sha256-mp5bU6Pp/TOPhEqlO8Guj8TLacfhLJO3ND+fTvFxe8o=",
+  "contributes": {
+    "symbologies": [
+      {
+        "id": "code128",
+        "label": "Code 128",
+        "category": "linear",
+        "standard": "ISO/IEC 15417",
+        "aliases": ["Code 128 A/B/C", "BarcodeC128B", "BarcodeC128C"],
+        "engineSymbology": "CODE128",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": { "height": 50, "quiet-zones": true },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "height": { "type": "number", "minimum": 1, "title": "Altura (em módulos)" },
+            "show-hrt": { "type": "boolean", "title": "Texto legível" },
+            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" },
+            "text-gap": { "type": "number", "minimum": 0, "title": "Espaço barra-texto (módulos)" }
+          }
+        }
+      },
+      {
+        "id": "qrcode",
+        "label": "QR Code",
+        "category": "matrix",
+        "standard": "ISO/IEC 18004",
+        "engineSymbology": "QRCODE",
+        "supportsHrt": false,
+        "defaults": { "quiet-zones": true },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "option-1": { "type": "integer", "enum": [1, 2, 3, 4], "title": "Correção de erro (1=L, 2=M, 3=Q, 4=H)" },
+            "option-2": { "type": "integer", "minimum": 1, "maximum": 40, "title": "Versão (tamanho)" },
+            "input-mode": { "enum": ["unicode", "data", "gs1"], "title": "Modo de entrada" },
+            "gs1-parens": { "type": "boolean", "title": "AIs GS1 entre parênteses" },
+            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" }
+          }
+        }
+      },
+      {
+        "id": "datamatrix",
+        "label": "Data Matrix",
+        "category": "matrix",
+        "standard": "ISO/IEC 16022",
+        "engineSymbology": "DATAMATRIX",
+        "supportsHrt": false,
+        "defaults": { "quiet-zones": true },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "option-2": { "type": "integer", "minimum": 1, "maximum": 48, "title": "Tamanho (1 = 10x10 ... 24 = 144x144; 25-48 retangulares/DMRE)" },
+            "option-3": { "type": "integer", "title": "Opções (ex.: 101 = permitir DMRE)" },
+            "input-mode": { "enum": ["unicode", "data", "gs1"], "title": "Modo de entrada" },
+            "gs1-parens": { "type": "boolean", "title": "AIs GS1 entre parênteses" },
+            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" }
+          }
+        }
+      }
+    ]
+  }
+}

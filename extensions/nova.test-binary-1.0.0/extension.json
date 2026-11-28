@@ -1,0 +1,27 @@
+{
+  "id": "nova.test-binary",
+  "displayName": "Codificador de teste (binário)",
+  "description": "Extensão mínima de TESTE da ABI v1: desenha cada bit dos dados como um módulo. Não é uma simbologia real nem deve ser usada em produção.",
+  "version": "1.0.0",
+  "publisher": "nova",
+  "license": "MIT",
+  "engines": { "novaReport": ">=0.1.0", "extensionApi": "1" },
+  "kind": "wasm-encoder",
+  "main": "encoder.wasm",
+  "integrity": "sha256-I1bCq1pjIyp68wEjRl+khu4vs/EjkbGdIscwQ7M0cSA=",
+  "contributes": {
+    "symbologies": [
+      {
+        "id": "binary",
+        "label": "Binário (teste)",
+        "category": "linear",
+        "standard": "nenhuma (extensão de teste)",
+        "engineSymbology": "binary",
+        "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+        "minXdim": 0.25,
+        "experimental": true,
+        "samples": "samples/"
+      }
+    ]
+  }
+}

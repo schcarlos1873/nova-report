@@ -1,7 +1,12 @@
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
+
+use nova_domain::barcode::{BarcodePlot, EncodeError, EncodeErrorCode, EncodeRequest, SymbologyCategory, SymbologyDescriptor};
+use nova_domain::ports::BarcodeEncoder;
 
 use nova_domain::report::{
-    Align, Band, BandType, ElementKind, ImageFit, ImageKind, LineDirection, MatrixSpec, ReportDefinition,
+    Align, Band, BandType, BarcodeSpec, ElementKind, ImageFit, ImageKind, LineDirection, MatrixSpec, ReportDefinition,
     ReportElement, TableSpec, VerticalAlign, image_ref,
 };
 use polars::prelude::DataFrame;
@@ -28,6 +33,10 @@ pub struct ReportProcessor<'a> {
     assets: AssetResolver,
     warnings: Vec<String>,
     main: Option<DataFrame>,
+    barcodes: Option<Arc<dyn BarcodeEncoder>>,
+    symbologies: HashMap<(String, String), SymbologyDescriptor>,
+    /// Cache por (extensão, simbologia, dados, opções) dentro do render (RNF-BC-PRF-03).
+    barcode_cache: HashMap<String, Result<BarcodePlot, EncodeError>>,
 }
 
 impl<'a> ReportProcessor<'a> {
@@ -41,7 +50,30 @@ impl<'a> ReportProcessor<'a> {
             engine.set_report_info("FilePath", p.to_string_lossy());
         }
         let main = def.main_query_name().and_then(|q| data.datasets.get(&q).cloned());
-        Self { def, data, engine, assets: AssetResolver::new(base_dir), warnings: vec![], main }
+        Self {
+            def,
+            data,
+            engine,
+            assets: AssetResolver::new(base_dir),
+            warnings: vec![],
+            main,
+            barcodes: None,
+            symbologies: HashMap::new(),
+            barcode_cache: HashMap::new(),
+        }
+    }
+
+    /// Codificador de barcodes (extensões). Sem ele, barcodes viram placeholder com aviso.
+    pub fn with_barcodes(mut self, encoder: Arc<dyn BarcodeEncoder>) -> Self {
+        self.symbologies =
+            encoder.symbologies().into_iter().map(|s| ((s.extension.clone(), s.id.clone()), s)).collect();
+        self.barcodes = Some(encoder);
+        self
+    }
+
+    /// Chamadas reais ao codificador neste render (para testes de cache e medições).
+    pub fn barcode_cache_len(&self) -> usize {
+        self.barcode_cache.len()
     }
 
     pub fn process(mut self) -> EngineResult<RenderedReport> {
@@ -220,6 +252,108 @@ impl<'a> ReportProcessor<'a> {
         }
     }
 
+    /// Codifica e geometriza um barcode. Qualquer falha vira placeholder + aviso com a linha.
+    fn render_barcode(&mut self, el: &ReportElement, spec: &BarcodeSpec) -> RenderedElement {
+        use nova_domain::report::ValueKind;
+        let placeholder = |message: String, missing: bool| RenderedElement::Placeholder {
+            x_mm: el.x,
+            y_mm: el.y,
+            width_mm: el.width,
+            height_mm: el.height,
+            message,
+            missing,
+        };
+        let row = self.engine.position().1.map(|r| format!("linha {}: ", r + 1)).unwrap_or_default();
+        let sym = &spec.symbology;
+
+        let value = match spec.value_kind {
+            ValueKind::Text => spec.value.clone(),
+            ValueKind::Expression => match self.engine.eval_string(&spec.value) {
+                Ok(v) => v,
+                Err(e) => {
+                    self.warn(&el.id, format!("{row}código de barras: {e}"));
+                    return placeholder(format!("Expressão inválida: {e}"), false);
+                }
+            },
+        };
+        let hrt_text = match &spec.hrt.text {
+            Some(expr) if spec.hrt.show => match self.engine.eval_string(expr) {
+                Ok(t) => Some(t),
+                Err(e) => {
+                    self.warn(&el.id, format!("{row}texto legível: {e}"));
+                    None
+                }
+            },
+            _ => None,
+        };
+        if value.is_empty() {
+            self.warn(&el.id, format!("{row}código de barras sem dados"));
+            return placeholder(format!("Sem dados · {}", sym.id), false);
+        }
+        let Some(encoder) = self.barcodes.clone() else {
+            self.warn(&el.id, format!("extensão `{}` indisponível neste ambiente", sym.extension));
+            return placeholder(format!("Extensão `{}` não encontrada: {}", sym.extension, sym.id), true);
+        };
+        let descriptor = self.symbologies.get(&(sym.extension.clone(), sym.id.clone())).cloned();
+
+        let mut options = spec.options.clone();
+        let engine_hrt = spec.hrt.show
+            && hrt_text.is_none()
+            && spec.hrt.position == nova_domain::report::HrtPosition::Below
+            && !matches!(spec.layout, nova_domain::report::BarcodeLayout::Circular { .. });
+        if descriptor.as_ref().is_some_and(|d| d.supports_hrt) && !options.contains_key("show-hrt") {
+            // circular e texto alternativo: a engine desenha o texto; o motor só informa o conteúdo
+            options.insert("show-hrt".into(), spec.hrt.show.into());
+        }
+        let request = EncodeRequest { extension: sym.extension.clone(), symbology: sym.id.clone(), data: value.into_bytes(), options };
+        let key = serde_json::to_string(&request).unwrap_or_default();
+        let result = match self.barcode_cache.get(&key) {
+            Some(r) => r.clone(),
+            None => {
+                let r = encoder.encode(&request);
+                self.barcode_cache.insert(key, r.clone());
+                r
+            }
+        };
+        let plot = match result {
+            Ok(p) => p,
+            Err(e) => {
+                let missing = e.code == EncodeErrorCode::ExtensionUnavailable;
+                let shown = String::from_utf8_lossy(&request.data).chars().take(40).collect::<String>();
+                self.warn(&el.id, format!("{row}{} \"{shown}\": {}", sym.id, e));
+                return placeholder(format!("{} · {}", sym.id, e.message), missing);
+            }
+        };
+        if let Some(w) = &plot.warning {
+            self.warn(&el.id, format!("{row}{}: {w}", sym.id));
+        }
+        let drawing = crate::layout::barcode::layout(&crate::layout::barcode::LayoutInput {
+            plot: &plot,
+            spec,
+            category: descriptor.as_ref().map(|d| d.category).unwrap_or(SymbologyCategory::Matrix),
+            box_width: el.width,
+            box_height: el.height,
+            hrt_text: if engine_hrt { None } else { hrt_text.or_else(|| plot.strings.first().map(|s| s.text.clone())) },
+            min_xdim: descriptor.as_ref().and_then(|d| d.min_xdim),
+        });
+        for w in &drawing.warnings {
+            self.warn(&el.id, format!("{}: {w}", sym.id));
+        }
+        RenderedElement::Barcode {
+            x_mm: el.x,
+            y_mm: el.y,
+            width_mm: el.width,
+            height_mm: el.height,
+            rotation: spec.rotation,
+            inner_width_mm: drawing.inner_width,
+            inner_height_mm: drawing.inner_height,
+            foreground_hex: spec.foreground.clone(),
+            background_hex: spec.background.clone(),
+            shapes: drawing.shapes,
+            texts: drawing.texts,
+        }
+    }
+
     fn warn(&mut self, id: &str, e: impl std::fmt::Display) {
         let msg = format!("{id}: {e}");
         if !self.warnings.contains(&msg) && self.warnings.len() < 200 {
@@ -342,6 +476,7 @@ impl<'a> ReportProcessor<'a> {
                     bottom,
                 ))
             }
+            ElementKind::Barcode(spec) => Some((self.render_barcode(el, spec), bottom)),
             ElementKind::Table(spec) => self.render_table(el, spec).map(|t| (t, bottom)),
             ElementKind::Matrix(spec) => self.render_matrix(el, spec).map(|t| (t, bottom)),
         }

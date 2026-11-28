@@ -2,6 +2,7 @@
 //! avalia expressões e produz o [`RenderedReport`].
 
 mod assets;
+pub mod barcode;
 mod matrix;
 mod processor;
 

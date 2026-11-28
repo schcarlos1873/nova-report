@@ -13,7 +13,12 @@ path = "src/main.rs"
 nova-domain.workspace = true
 nova-engine.workspace = true
 nova-application.workspace = true
+nova-extensions.workspace = true
 nova-connectors = { workspace = true, features = ["os-keyring"] }
 dirs = "6"
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
 serde_json.workspace = true
 tokio.workspace = true

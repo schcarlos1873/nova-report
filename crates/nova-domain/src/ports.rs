@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use crate::DomainResult;
+use crate::barcode::{BarcodePlot, EncodeError, EncodeRequest, SymbologyDescriptor};
 use crate::connection::ConnectionProfile;
 use crate::report::ReportDefinition;
 
@@ -26,4 +27,14 @@ pub trait ConnectionProfileRepository: Send + Sync {
 pub trait ReportRepository: Send + Sync {
     fn load(&self, path: &Path) -> DomainResult<ReportDefinition>;
     fn save(&self, path: &Path, report: &ReportDefinition) -> DomainResult<()>;
+}
+
+/// Codificador de códigos de barras (SRS §5.3). Implementado pelo adaptador
+/// `nova-extensions` (WASM em sandbox). Fica no domínio, e não na aplicação,
+/// porque a engine (camada abaixo da aplicação) precisa codificar durante o layout.
+pub trait BarcodeEncoder: Send + Sync {
+    /// Simbologias das extensões ativas.
+    fn symbologies(&self) -> Vec<SymbologyDescriptor>;
+    /// Codifica um símbolo. Nunca entra em pânico: falhas viram [`EncodeError`].
+    fn encode(&self, request: &EncodeRequest) -> Result<BarcodePlot, EncodeError>;
 }

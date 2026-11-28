@@ -5,6 +5,7 @@
 
 use std::fmt::Write;
 
+use super::model::{BarcodeShape, BarcodeText};
 use super::model::{PageConfig, RenderedBand, RenderedElement, RenderedReport, TableCell};
 use crate::expression::{PAGE_NUMBER_MARK, TOTAL_PAGES_MARK};
 
@@ -170,6 +171,28 @@ impl TypstTranspiler {
                 )
                 .unwrap();
             }
+            RenderedElement::Barcode {
+                x_mm, y_mm, width_mm, height_mm, rotation, inner_width_mm, inner_height_mm, foreground_hex,
+                background_hex, shapes, texts,
+            } => {
+                let inner = barcode_body(*inner_width_mm, *inner_height_mm, foreground_hex, background_hex.as_deref(), shapes, texts);
+                let inner = if *rotation == 0 { inner } else { format!("rotate({}deg, reflow: true, {inner})", rotation) };
+                write!(
+                    code,
+                    "#place(top + left, dx: {}, dy: {}, box(width: {}, height: {}, {inner}))",
+                    mm(*x_mm), mm(*y_mm), mm(*width_mm), mm(*height_mm)
+                )
+                .unwrap();
+            }
+            RenderedElement::Placeholder { x_mm, y_mm, width_mm, height_mm, message, missing } => {
+                let (bg, fg) = if *missing { ("#fffbeb", "#b45309") } else { ("#fef2f2", "#dc2626") };
+                write!(
+                    code,
+                    "#place(top + left, dx: {}, dy: {}, rect(width: {}, height: {}, fill: {}, stroke: (paint: {}, thickness: 0.6pt, dash: \"dashed\"), inset: 0.8mm, align(center + horizon, text(size: 6pt, fill: {}, {}))))",
+                    mm(*x_mm), mm(*y_mm), mm(*width_mm), mm(*height_mm), color(bg), color(fg), color(fg), lit(message)
+                )
+                .unwrap();
+            }
             RenderedElement::Table { .. } => {}
         }
     }
@@ -222,6 +245,78 @@ impl TypstTranspiler {
 }
 
 /// Literal de string Typst com escape completo.
+/// Corpo vetorial de um barcode: todas as barras num único `curve` (sem costuras entre
+/// retângulos vizinhos e PDF menor), círculos e textos com a linha de base exata.
+/// Nenhum texto do usuário entra fora de literal escapado (`lit`).
+fn barcode_body(
+    iw: f64,
+    ih: f64,
+    fg: &str,
+    bg: Option<&str>,
+    shapes: &[BarcodeShape],
+    texts: &[BarcodeText],
+) -> String {
+    let fg = color(fg);
+    let pt = |x: f64, y: f64| format!("({}, {})", fine(x), fine(y));
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(bg) = bg {
+        parts.push(format!("place(rect(width: {}, height: {}, fill: {}, stroke: none))", mm(iw), mm(ih), color(bg)));
+    }
+    let mut path = String::new();
+    for shape in shapes {
+        match shape {
+            BarcodeShape::Rect { x, y, w, h } => {
+                write!(
+                    path,
+                    "curve.move({}), curve.line({}), curve.line({}), curve.line({}), curve.close(mode: \"straight\"), ",
+                    pt(*x, *y), pt(x + w, *y), pt(x + w, y + h), pt(*x, y + h)
+                )
+                .unwrap();
+            }
+            BarcodeShape::Polygon { points } if points.len() >= 3 => {
+                write!(path, "curve.move({}), ", pt(points[0].0, points[0].1)).unwrap();
+                for (x, y) in &points[1..] {
+                    write!(path, "curve.line({}), ", pt(*x, *y)).unwrap();
+                }
+                path.push_str("curve.close(mode: \"straight\"), ");
+            }
+            BarcodeShape::Polygon { .. } => {}
+            BarcodeShape::Circle { cx, cy, d, stroke } => {
+                let r = d / 2.0;
+                let shape = if *stroke > 0.0 {
+                    format!("circle(radius: {}, fill: none, stroke: (paint: {fg}, thickness: {}))", fine(r), fine(*stroke))
+                } else {
+                    format!("circle(radius: {}, fill: {fg}, stroke: none)", fine(r))
+                };
+                parts.push(format!("place(dx: {}, dy: {}, {shape})", fine(cx - r), fine(cy - r)));
+            }
+        }
+    }
+    if !path.is_empty() {
+        parts.insert(usize::from(bg.is_some()), format!("place(curve(fill: {fg}, stroke: none, {path}))"));
+    }
+    for t in texts {
+        let k = match t.halign {
+            "left" => "0",
+            "right" => "1",
+            _ => "0.5",
+        };
+        parts.push(format!(
+            "place(dx: {}, dy: {}, context {{ let b = text(font: {}, size: {}pt, fill: {fg}, top-edge: \"baseline\", bottom-edge: \"baseline\", {}); move(dx: -measure(b).width * {k}, b) }})",
+            fine(t.x), fine(t.baseline), font_list(&t.font), num(t.size_pt), lit(&t.text)
+        ));
+    }
+    format!("box(width: {}, height: {}, {{\n{}\n}})", mm(iw), mm(ih), parts.join("\n"))
+}
+
+/// Coordenada de barcode em mm com 4 casas (0,1 µm): sem arredondar módulo para pixel.
+fn fine(v: f64) -> String {
+    let v = if v.is_finite() { v } else { 0.0 };
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    format!("{}mm", if s == "-0" { "0" } else { s })
+}
+
 pub(crate) fn lit(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');

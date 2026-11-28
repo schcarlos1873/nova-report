@@ -23,6 +23,7 @@ const TYPE_NAMES: Record<ReportElement['type'], string> = {
   rectangle: 'Retângulo',
   table: 'Tabela',
   matrix: 'Matriz',
+  barcode: 'Código de barras',
 };
 const VALIGN: { value: VerticalAlign; label: string }[] = [
   { value: 'top', label: 'Topo' },

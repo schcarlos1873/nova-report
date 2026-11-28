@@ -1,0 +1,1582 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "Rótulo de Bobina 540",
+    "description": "Rótulo A4 paisagem de bobina convertido de Rotulo_Bob_540.rpt (Crystal Reports). Uma bobina por página, com Code 128.",
+    "author": "NovaReport",
+    "paperSize": "A4",
+    "orientation": "landscape",
+    "margins": {
+      "top": 4.0,
+      "bottom": 4.0,
+      "left": 4.0,
+      "right": 4.0
+    }
+  },
+  "parameters": [
+    {
+      "name": "bobina",
+      "label": "Nº da bobina (vazio = todas)",
+      "type": "string",
+      "required": false,
+      "defaultValue": ""
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "ds_bobinas",
+      "provider": "sqlite",
+      "options": {
+        "path": "vendas.db"
+      },
+      "queries": [
+        {
+          "name": "Bobinas",
+          "sql": "SELECT b.*, b.codigo_produto || replace(b.pedido_item, '-', '') || printf('%04d', b.volume) || printf('%04d', b.peso_bruto) AS barra_produto, replace(b.pedido_item, '-', '') AS barra_pedido, CAST(b.of_interno AS TEXT) AS barra_of, COALESCE(b.pedido_cliente, '') AS pedido_cliente_txt FROM bobinas b WHERE (COALESCE(:bobina, '') = '' OR b.bobina = :bobina) ORDER BY b.bobina"
+        }
+      ]
+    }
+  ],
+  "images": [
+    {
+      "name": "logo",
+      "kind": "file",
+      "value": "rotulo_bob_540/logo_suzano.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "pictogramas",
+      "kind": "file",
+      "value": "rotulo_bob_540/pictogramas.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "fsc_misto_c010014",
+      "kind": "file",
+      "value": "rotulo_bob_540/fsc_misto_c010014.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "fsc_mix_c010014",
+      "kind": "file",
+      "value": "rotulo_bob_540/fsc_mix_c010014.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "fsc_misto_c003231",
+      "kind": "file",
+      "value": "rotulo_bob_540/fsc_misto_c003231.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "pefc",
+      "kind": "file",
+      "value": "rotulo_bob_540/pefc.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "seta_esquerda",
+      "kind": "file",
+      "value": "rotulo_bob_540/seta_esquerda.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "seta_direita",
+      "kind": "file",
+      "value": "rotulo_bob_540/seta_direita.png",
+      "mimeType": "image/png"
+    }
+  ],
+  "bands": [
+    {
+      "id": "rotulo",
+      "type": "detail",
+      "height": 200,
+      "dataSource": "Bobinas",
+      "pageBreakAfter": true,
+      "keepTogether": true,
+      "elements": [
+        {
+          "id": "l1",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 0,
+          "width": 286.03,
+          "height": 0,
+          "style": {
+            "borderWidth": 3.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "img2",
+          "type": "image",
+          "source": "image:logo",
+          "fit": "contain",
+          "x": 1.73,
+          "y": 2.88,
+          "width": 70.73,
+          "height": 17.36
+        },
+        {
+          "id": "t3",
+          "type": "label",
+          "x": 95.05,
+          "y": 1.94,
+          "width": 163.73,
+          "height": 5.48,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 11.5,
+            "bold": false,
+            "italic": false,
+            "color": "#1f1f1f",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "SUZANO PAPEL E CELULOSE S.A."
+        },
+        {
+          "id": "t4",
+          "type": "label",
+          "x": 95.05,
+          "y": 7.06,
+          "width": 163.73,
+          "height": 5.48,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 11.5,
+            "bold": false,
+            "italic": false,
+            "color": "#1f1f1f",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "R. DR. PRUDENTE DE MORAES, 3806 - SUZANO-SP - CEP 45930-000"
+        },
+        {
+          "id": "t5",
+          "type": "label",
+          "x": 95.05,
+          "y": 12.19,
+          "width": 163.73,
+          "height": 5.48,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 11.5,
+            "bold": false,
+            "italic": false,
+            "color": "#1f1f1f",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "CNPJ 16.404.287/0047-38 - INDÚSTRIA BRASILEIRA - MADE IN BRAZIL"
+        },
+        {
+          "id": "t6",
+          "type": "label",
+          "x": 95.05,
+          "y": 17.31,
+          "width": 163.73,
+          "height": 5.48,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 11.5,
+            "bold": false,
+            "italic": false,
+            "color": "#1f1f1f",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "WWW.SUZANO.COM.BR"
+        },
+        {
+          "id": "selo_box",
+          "type": "rectangle",
+          "radius": 1.2,
+          "x": 258.13,
+          "y": 1.89,
+          "width": 23.9,
+          "height": 35.04,
+          "visible": "Fields.certificacao != \"NENHUMA\"",
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "img7",
+          "type": "image",
+          "source": "image:fsc_misto_c010014",
+          "fit": "contain",
+          "x": 258.94,
+          "y": 2.55,
+          "width": 22.43,
+          "height": 33.73,
+          "visible": "Fields.certificacao == \"FSC_MISTO_C010014\""
+        },
+        {
+          "id": "img8",
+          "type": "image",
+          "source": "image:fsc_mix_c010014",
+          "fit": "contain",
+          "x": 258.94,
+          "y": 2.55,
+          "width": 22.43,
+          "height": 33.73,
+          "visible": "Fields.certificacao == \"FSC_MIX_C010014\""
+        },
+        {
+          "id": "img9",
+          "type": "image",
+          "source": "image:fsc_misto_c003231",
+          "fit": "contain",
+          "x": 258.94,
+          "y": 2.55,
+          "width": 22.43,
+          "height": 33.73,
+          "visible": "Fields.certificacao == \"FSC_MISTO_C003231\""
+        },
+        {
+          "id": "img10",
+          "type": "image",
+          "source": "image:pefc",
+          "fit": "contain",
+          "x": 258.94,
+          "y": 2.55,
+          "width": 22.43,
+          "height": 33.73,
+          "visible": "Fields.certificacao == \"PEFC\""
+        },
+        {
+          "id": "l11",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 24.65,
+          "width": 257.05,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "t12",
+          "type": "label",
+          "x": 0,
+          "y": 25.92,
+          "width": 24.97,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Produto - "
+        },
+        {
+          "id": "t13",
+          "type": "label",
+          "x": 16.03,
+          "y": 25.92,
+          "width": 18.08,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Product"
+        },
+        {
+          "id": "t14",
+          "type": "expression",
+          "x": 0.09,
+          "y": 29.36,
+          "width": 134.26,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.produto"
+        },
+        {
+          "id": "t15",
+          "type": "label",
+          "x": 135.99,
+          "y": 25.59,
+          "width": 41.04,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Código Produto - "
+        },
+        {
+          "id": "t16",
+          "type": "label",
+          "x": 165.02,
+          "y": 25.59,
+          "width": 34.15,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Product Number"
+        },
+        {
+          "id": "t17",
+          "type": "expression",
+          "x": 142.21,
+          "y": 29.36,
+          "width": 54.03,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.codigo_produto"
+        },
+        {
+          "id": "t18",
+          "type": "label",
+          "x": 205.24,
+          "y": 24.28,
+          "width": 30.29,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "right",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Bobinas/Unidade"
+        },
+        {
+          "id": "t19",
+          "type": "label",
+          "x": 205.24,
+          "y": 28.86,
+          "width": 30.29,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "right",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Rolls/Pack"
+        },
+        {
+          "id": "t20",
+          "type": "expression",
+          "x": 208.84,
+          "y": 33.85,
+          "width": 30.29,
+          "height": 7.14,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 15,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.bobinas_unidade"
+        },
+        {
+          "id": "l21",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 41.35,
+          "width": 283.74,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "t22",
+          "type": "label",
+          "x": 0,
+          "y": 41.96,
+          "width": 34.15,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Pedido/item - "
+        },
+        {
+          "id": "t23",
+          "type": "label",
+          "x": 22.62,
+          "y": 41.96,
+          "width": 36.45,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Mill Order/item"
+        },
+        {
+          "id": "t24",
+          "type": "expression",
+          "x": 0.09,
+          "y": 45.4,
+          "width": 54.03,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.pedido_item"
+        },
+        {
+          "id": "t25",
+          "type": "label",
+          "x": 66.89,
+          "y": 41.96,
+          "width": 15.78,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Volume"
+        },
+        {
+          "id": "t26",
+          "type": "expression",
+          "x": 64.77,
+          "y": 45.4,
+          "width": 22.1,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.volume"
+        },
+        {
+          "id": "t27",
+          "type": "label",
+          "x": 92.6,
+          "y": 41.8,
+          "width": 43.34,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Peso Bruto (kg) - "
+        },
+        {
+          "id": "t28",
+          "type": "label",
+          "x": 121.83,
+          "y": 41.8,
+          "width": 29.56,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Gross Weight"
+        },
+        {
+          "id": "t29",
+          "type": "expression",
+          "x": 102.42,
+          "y": 45.4,
+          "width": 47.48,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.peso_bruto",
+          "format": "number:0"
+        },
+        {
+          "id": "t30",
+          "type": "label",
+          "x": 154.81,
+          "y": 41.8,
+          "width": 45.64,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Gramatura (g/m²) - "
+        },
+        {
+          "id": "t31",
+          "type": "label",
+          "x": 186.72,
+          "y": 41.8,
+          "width": 29.56,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Basis Weight"
+        },
+        {
+          "id": "t32",
+          "type": "expression",
+          "x": 159.73,
+          "y": 45.4,
+          "width": 40.93,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.gramatura"
+        },
+        {
+          "id": "t33",
+          "type": "label",
+          "x": 219.81,
+          "y": 41.8,
+          "width": 47.93,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Espessura (micra) - "
+        },
+        {
+          "id": "t34",
+          "type": "label",
+          "x": 253.99,
+          "y": 41.8,
+          "width": 29.56,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Caliper (pt)"
+        },
+        {
+          "id": "t35",
+          "type": "expression",
+          "x": 228.49,
+          "y": 45.4,
+          "width": 20.47,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "right",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.espessura_micra"
+        },
+        {
+          "id": "t36",
+          "type": "expression",
+          "x": 250.59,
+          "y": 45.4,
+          "width": 18.01,
+          "height": 12.86,
+          "style": {
+            "fontFamily": "Impact",
+            "fontSize": 27,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.caliper_pt"
+        },
+        {
+          "id": "l37",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 57.4,
+          "width": 283.74,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "t38",
+          "type": "label",
+          "x": 9.92,
+          "y": 57.84,
+          "width": 13.48,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "m² - "
+        },
+        {
+          "id": "t39",
+          "type": "label",
+          "x": 17.53,
+          "y": 57.84,
+          "width": 29.56,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Square Meter"
+        },
+        {
+          "id": "t40",
+          "type": "expression",
+          "x": 12.37,
+          "y": 61.71,
+          "width": 34.38,
+          "height": 9.05,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 19,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.metros_quadrados"
+        },
+        {
+          "id": "t41",
+          "type": "label",
+          "x": 60.34,
+          "y": 57.84,
+          "width": 36.45,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Largura (mm) - "
+        },
+        {
+          "id": "t42",
+          "type": "label",
+          "x": 86.07,
+          "y": 57.84,
+          "width": 24.97,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Roll Width"
+        },
+        {
+          "id": "t43",
+          "type": "expression",
+          "x": 66.4,
+          "y": 60.76,
+          "width": 35.2,
+          "height": 10.95,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 23,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.largura_mm"
+        },
+        {
+          "id": "t44",
+          "type": "label",
+          "x": 131.57,
+          "y": 57.84,
+          "width": 29.56,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Furo (mm) - "
+        },
+        {
+          "id": "t45",
+          "type": "label",
+          "x": 152.35,
+          "y": 57.84,
+          "width": 11.19,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Core"
+        },
+        {
+          "id": "t46",
+          "type": "expression",
+          "x": 131.89,
+          "y": 61.73,
+          "width": 33.56,
+          "height": 10.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 21,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.furo_mm"
+        },
+        {
+          "id": "t47",
+          "type": "label",
+          "x": 195.26,
+          "y": 57.52,
+          "width": 38.75,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Diâmetro (mm) - "
+        },
+        {
+          "id": "t48",
+          "type": "label",
+          "x": 223.24,
+          "y": 57.52,
+          "width": 20.37,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Diameter"
+        },
+        {
+          "id": "t49",
+          "type": "expression",
+          "x": 200.66,
+          "y": 60.93,
+          "width": 35.2,
+          "height": 10.95,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 23,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.diametro_mm"
+        },
+        {
+          "id": "img50",
+          "type": "image",
+          "source": "image:pictogramas",
+          "fit": "contain",
+          "x": 266.97,
+          "y": 60.34,
+          "width": 15.23,
+          "height": 53.21
+        },
+        {
+          "id": "l51",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 70.99,
+          "width": 265.24,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "t52",
+          "type": "label",
+          "x": 0.09,
+          "y": 71.76,
+          "width": 36.45,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Nº de Bobina - "
+        },
+        {
+          "id": "t53",
+          "type": "label",
+          "x": 25.12,
+          "y": 71.76,
+          "width": 15.78,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Roll #"
+        },
+        {
+          "id": "t54",
+          "type": "expression",
+          "x": 1.4,
+          "y": 75.28,
+          "width": 62.22,
+          "height": 7.14,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 15,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.bobina"
+        },
+        {
+          "id": "t55",
+          "type": "label",
+          "x": 72.13,
+          "y": 71.76,
+          "width": 36.45,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Metragem (m) - "
+        },
+        {
+          "id": "t56",
+          "type": "label",
+          "x": 98.68,
+          "y": 71.76,
+          "width": 15.78,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Length"
+        },
+        {
+          "id": "t57",
+          "type": "expression",
+          "x": 77.86,
+          "y": 75.28,
+          "width": 28.65,
+          "height": 7.14,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 15,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.metragem_m"
+        },
+        {
+          "id": "t58",
+          "type": "label",
+          "x": 138.11,
+          "y": 71.76,
+          "width": 24.97,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Emendas - "
+        },
+        {
+          "id": "t59",
+          "type": "label",
+          "x": 157.26,
+          "y": 71.76,
+          "width": 18.08,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Splices"
+        },
+        {
+          "id": "t60",
+          "type": "expression",
+          "x": 140.08,
+          "y": 75.28,
+          "width": 23.74,
+          "height": 7.14,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 15,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.emendas"
+        },
+        {
+          "id": "t61",
+          "type": "label",
+          "x": 194.44,
+          "y": 71.76,
+          "width": 13.48,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "OF - "
+        },
+        {
+          "id": "t62",
+          "type": "label",
+          "x": 203.08,
+          "y": 71.76,
+          "width": 24.97,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Internal #"
+        },
+        {
+          "id": "t63",
+          "type": "expression",
+          "x": 194.93,
+          "y": 75.28,
+          "width": 19.65,
+          "height": 7.14,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 15,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "center",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.of_interno"
+        },
+        {
+          "id": "l64",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 100.13,
+          "width": 243.13,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "t65",
+          "type": "label",
+          "x": 0,
+          "y": 101.07,
+          "width": 24.97,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Cliente - "
+        },
+        {
+          "id": "t66",
+          "type": "label",
+          "x": 13.6,
+          "y": 101.07,
+          "width": 20.37,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Customer"
+        },
+        {
+          "id": "t67",
+          "type": "expression",
+          "x": 0,
+          "y": 106.13,
+          "width": 63.85,
+          "height": 6.67,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 14,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.cliente"
+        },
+        {
+          "id": "t68",
+          "type": "label",
+          "x": 63.62,
+          "y": 101.07,
+          "width": 47.93,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Pedido do Cliente - "
+        },
+        {
+          "id": "t69",
+          "type": "label",
+          "x": 96.15,
+          "y": 101.07,
+          "width": 34.15,
+          "height": 5.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.5,
+            "bold": false,
+            "italic": true,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "Purchase Order"
+        },
+        {
+          "id": "t70",
+          "type": "expression",
+          "x": 63.62,
+          "y": 106.13,
+          "width": 81.86,
+          "height": 6.67,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 14,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.pedido_cliente_txt"
+        },
+        {
+          "id": "l71",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 112.74,
+          "width": 243.13,
+          "height": 0,
+          "style": {
+            "borderWidth": 1.0,
+            "borderColor": "#000000"
+          }
+        },
+        {
+          "id": "bc_produto",
+          "type": "barcode",
+          "x": 0,
+          "y": 137.13,
+          "width": 114.94,
+          "height": 21.94,
+          "symbology": {
+            "extension": "nova.barcode-zint",
+            "id": "code128"
+          },
+          "valueKind": "expression",
+          "value": "Fields.barra_produto",
+          "options": {
+            "quiet-zones": false
+          },
+          "size": {
+            "mode": "fit"
+          },
+          "foreground": "#000000",
+          "hrt": {
+            "show": false
+          }
+        },
+        {
+          "id": "t72",
+          "type": "expression",
+          "x": 0,
+          "y": 159.61,
+          "width": 65.49,
+          "height": 2.86,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 6,
+            "bold": false,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.barra_produto"
+        },
+        {
+          "id": "bc_bobina",
+          "type": "barcode",
+          "x": 0,
+          "y": 164.31,
+          "width": 74.0,
+          "height": 26.2,
+          "symbology": {
+            "extension": "nova.barcode-zint",
+            "id": "code128"
+          },
+          "valueKind": "expression",
+          "value": "Fields.bobina",
+          "options": {
+            "quiet-zones": false
+          },
+          "size": {
+            "mode": "fit"
+          },
+          "foreground": "#000000",
+          "hrt": {
+            "show": false
+          }
+        },
+        {
+          "id": "t73",
+          "type": "expression",
+          "x": 0,
+          "y": 190.85,
+          "width": 49.12,
+          "height": 6.19,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 13,
+            "bold": true,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.bobina"
+        },
+        {
+          "id": "t74",
+          "type": "expression",
+          "x": 51.34,
+          "y": 190.85,
+          "width": 26.2,
+          "height": 6.19,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 13,
+            "bold": true,
+            "italic": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "expression": "Fields.codigo_rastreio"
+        },
+        {
+          "id": "bc_of",
+          "type": "barcode",
+          "x": 107.5,
+          "y": 180.52,
+          "width": 19.97,
+          "height": 15.55,
+          "symbology": {
+            "extension": "nova.barcode-zint",
+            "id": "code128"
+          },
+          "valueKind": "expression",
+          "value": "Fields.barra_of",
+          "options": {
+            "quiet-zones": false
+          },
+          "size": {
+            "mode": "fit"
+          },
+          "foreground": "#000000",
+          "hrt": {
+            "show": true,
+            "fontSize": 5.5
+          }
+        },
+        {
+          "id": "bc_pedido",
+          "type": "barcode",
+          "x": 268.28,
+          "y": 130.58,
+          "width": 13.75,
+          "height": 32.25,
+          "symbology": {
+            "extension": "nova.barcode-zint",
+            "id": "code128"
+          },
+          "valueKind": "expression",
+          "value": "Fields.barra_pedido",
+          "options": {
+            "quiet-zones": false
+          },
+          "size": {
+            "mode": "fit"
+          },
+          "foreground": "#000000",
+          "hrt": {
+            "show": false
+          }
+        },
+        {
+          "id": "t75",
+          "type": "label",
+          "x": 206.06,
+          "y": 182.38,
+          "width": 78.26,
+          "height": 9.05,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 19,
+            "bold": true,
+            "italic": false,
+            "color": "#000000",
+            "align": "right",
+            "verticalAlign": "middle",
+            "padding": 0
+          },
+          "text": "DESBOBINE / UNWIND"
+        },
+        {
+          "id": "img76",
+          "type": "image",
+          "source": "image:seta_esquerda",
+          "fit": "contain",
+          "x": 198.69,
+          "y": 189.52,
+          "width": 84.97,
+          "height": 6.06,
+          "visible": "Fields.desbobinar == \"E\""
+        },
+        {
+          "id": "img77",
+          "type": "image",
+          "source": "image:seta_direita",
+          "fit": "contain",
+          "x": 198.69,
+          "y": 189.52,
+          "width": 84.97,
+          "height": 6.06,
+          "visible": "Fields.desbobinar == \"D\""
+        },
+        {
+          "id": "l78",
+          "type": "line",
+          "direction": "horizontal",
+          "x": 0,
+          "y": 197.38,
+          "width": 286.85,
+          "height": 0,
+          "style": {
+            "borderWidth": 3.0,
+            "borderColor": "#000000"
+          }
+        }
+      ]
+    }
+  ]
+}

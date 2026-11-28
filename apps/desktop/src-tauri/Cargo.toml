@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 nova-domain.workspace = true
 nova-engine.workspace = true
 nova-application.workspace = true
+nova-extensions.workspace = true
 nova-connectors = { workspace = true, features = ["os-keyring"] }
 serde.workspace = true
 serde_json.workspace = true

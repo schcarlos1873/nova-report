@@ -264,6 +264,11 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
                     }
                 }
                 ElementKind::Matrix(m) => validate_matrix(m, &epath, &query_names, geo.printable_width(), &mut issues),
+                ElementKind::Barcode(b) => {
+                    for (is_error, msg) in b.structural_issues() {
+                        if is_error { issues.error(&epath, msg) } else { issues.warn(&epath, msg) }
+                    }
+                }
                 _ => {}
             }
         }

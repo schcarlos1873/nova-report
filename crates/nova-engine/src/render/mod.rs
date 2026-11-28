@@ -6,6 +6,6 @@ mod transpiler;
 mod world;
 
 pub use compiler::{CompiledReport, ReportCompiler};
-pub use model::{PageConfig, RenderedBand, RenderedElement, RenderedReport, TableCell};
+pub use model::{BarcodeShape, BarcodeText, PageConfig, RenderedBand, RenderedElement, RenderedReport, TableCell};
 pub use transpiler::TypstTranspiler;
-pub use world::{FontLibrary, InMemoryReportWorld};
+pub use world::{ExtraFont, FontFamilyEntry, FontLibrary, InMemoryReportWorld};

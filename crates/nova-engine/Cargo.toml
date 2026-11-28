@@ -28,3 +28,7 @@ rust_xlsxwriter = "0.103"
 
 [dev-dependencies]
 tokio.workspace = true
+# testes de barcode: Zint embutido, rasterização da página e decodificação (regra 5)
+nova-extensions.workspace = true
+typst-render = "0.15"
+rxing = { version = "0.9", default-features = false, features = ["encoding_rs", "decoders", "full_barcode_format_support"] }

@@ -7,6 +7,8 @@ import type {
   DatabaseTree,
   DriverDescriptor,
   ExportFormat,
+  ExtensionsSnapshot,
+  ExtensionValidationReport,
   ParameterValues,
   PreviewResult,
   QueryPreview,
@@ -49,4 +51,8 @@ export const api = {
   parameterValues: (report: ReportDefinition, name: string, params: Params, reportPath?: string, limit?: number) =>
     call<ParameterValues>('parameter_values', { report, name, params, reportPath, limit }),
   readFileDataUri: (path: string) => call<string>('read_file_data_uri', { path }),
+  listExtensions: () => call<ExtensionsSnapshot>('list_extensions'),
+  reloadExtensions: (reportPath?: string) => call<ExtensionsSnapshot>('reload_extensions', { reportPath }),
+  setExtensionEnabled: (id: string, enabled: boolean) => call<ExtensionsSnapshot>('set_extension_enabled', { id, enabled }),
+  validateExtension: (path: string) => call<ExtensionValidationReport>('validate_extension', { path }),
 };

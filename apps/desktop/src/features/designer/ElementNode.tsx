@@ -95,6 +95,22 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
           dash={s.borderWidth > 0 ? undefined : [3, 3]} />
       );
       break;
+    case 'barcode': {
+      // Fase 5: espaço reservado com a simbologia e o valor. O símbolo real no canvas
+      // (comando `encode_barcode_svg`) chega na fase 6.
+      const bars = Math.max(Math.floor(w / 4), 4);
+      body = (
+        <>
+          <Rect width={w} height={h} fill={el.background ?? '#FFFFFF'} stroke="#94A3B8" strokeWidth={1} dash={[3, 3]} />
+          {Array.from({ length: bars }, (_, i) => (
+            <Rect key={i} x={(i * w) / bars} y={2} width={i % 3 === 0 ? 2 : 1} height={Math.max(h - 14, 2)} fill="#334155" />
+          ))}
+          <Text x={2} y={Math.max(h - 11, 0)} width={Math.max(w - 4, 1)} fontSize={9} fill="#1D4ED8" ellipsis wrap="none"
+            text={`${el.symbology.id}: ${el.valueKind === 'expression' ? `{${el.value}}` : el.value}`} />
+        </>
+      );
+      break;
+    }
     case 'table': {
       const rowH = mmToPx(Math.max(s.fontSize * PT_TO_MM * 1.9, 4), zoom);
       let cx = 0;
