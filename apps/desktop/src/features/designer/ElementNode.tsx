@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Group, Image as KImage, Line, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
-import type { ReportElement } from '../../domain/types';
+import type { MatrixValue, ReportElement } from '../../domain/types';
 import { PT_TO_MM, mmToPx } from '../../domain/geometry';
 
 interface Props {
@@ -123,6 +123,64 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
             return node;
           })}
           <Text y={h - 14} x={4} text={`⟳ ${el.dataSource || 'sem dados'}`} fontSize={10} fill="#64748B" />
+        </>
+      );
+      break;
+    }
+    case 'matrix': {
+      // Esquema (não calculado): cabeçalhos de linha à esquerda, níveis de coluna no topo, uma
+      // coluna de dados por medida e, se houver total, uma coluna/linha de total destacada.
+      const rowH = mmToPx(Math.max(s.fontSize * PT_TO_MM * 1.9, 4), zoom);
+      const rhw = mmToPx(el.rowHeaderWidth ?? 35, zoom);
+      const hdrBg = el.headerBackground ?? '#E2E8F0';
+      const totBg = el.totalBackground ?? '#F1F5F9';
+      const strip = (e: string) => e.replace(/Fields\./g, '');
+      const nr = el.rowGroups.length;
+      const colTotal = el.columnGroups.some((g) => g.total);
+      const rowTotal = el.rowGroups.some((g) => g.total);
+      const headerRows = Math.max(el.columnGroups.length + (el.values.length > 1 || el.columnGroups.length === 0 ? 1 : 0), 1);
+      const measures: MatrixValue[] = el.values.length ? el.values : [{ caption: '?', expression: '', width: 22 }];
+      const blocks = colTotal ? 2 : 1;
+      const cells: React.ReactNode[] = [];
+      const box = (key: string, x: number, y: number, cw: number, text: string, bg?: string, opts: { bold?: boolean; fill?: string; align?: 'left' | 'center' | 'right' } = {}) =>
+        cells.push(
+          <Group key={key} x={x} y={y}>
+            <Rect width={cw} height={rowH} fill={bg} stroke="#CBD5E1" strokeWidth={0.5} />
+            <Text x={3} width={Math.max(cw - 6, 0)} height={rowH} text={text} fontSize={fontPx} fontStyle={opts.bold ? 'bold' : 'normal'}
+              fill={opts.fill ?? '#0F172A'} verticalAlign="middle" align={opts.align ?? 'left'} ellipsis wrap="none" />
+          </Group>,
+        );
+      const leftW = nr * rhw;
+      if (nr > 0) {
+        if (headerRows > 1) box('corner', 0, 0, leftW, el.cornerText ?? '', hdrBg, { bold: true });
+        el.rowGroups.forEach((g, i) => box(`rl${i}`, i * rhw, (headerRows - 1) * rowH, rhw, g.label || g.name, hdrBg, { bold: true }));
+      }
+      const blockW = measures.reduce((sum, v) => sum + mmToPx(v.width ?? 22, zoom), 0);
+      for (let b = 0; b < blocks; b++) {
+        const bx = leftW + b * blockW;
+        const isTotal = b === 1;
+        el.columnGroups.forEach((g, l) => {
+          if (isTotal && l > 0) return;
+          const text = isTotal ? (el.columnGroups.find((x) => x.total)?.totalLabel || 'Total') : `[${strip(g.expression)}]`;
+          box(`ch${b}.${l}`, bx, l * rowH, blockW, text, isTotal ? totBg : hdrBg, { bold: true, align: 'center', fill: isTotal ? undefined : '#1D4ED8' });
+        });
+        let vx = bx;
+        measures.forEach((v, k) => {
+          const vw = mmToPx(v.width ?? 22, zoom);
+          if (headerRows > el.columnGroups.length) box(`mh${b}.${k}`, vx, (headerRows - 1) * rowH, vw, v.caption, isTotal ? totBg : hdrBg, { bold: true, align: 'center' });
+          box(`d${b}.${k}`, vx, headerRows * rowH, vw, `${v.aggregate ?? 'sum'}(${strip(v.expression)})`, isTotal ? totBg : undefined,
+            { fill: '#1D4ED8', align: v.align === 'justify' ? 'left' : (v.align ?? 'right'), bold: isTotal });
+          if (rowTotal) box(`t${b}.${k}`, vx, (headerRows + 1) * rowH, vw, 'Σ', totBg, { bold: true, align: v.align === 'justify' ? 'left' : (v.align ?? 'right') });
+          vx += vw;
+        });
+      }
+      el.rowGroups.forEach((g, i) => box(`rv${i}`, i * rhw, headerRows * rowH, rhw, `[${strip(g.expression)}]`, hdrBg, { fill: '#1D4ED8' }));
+      if (rowTotal && nr > 0) box('rt', 0, (headerRows + 1) * rowH, leftW, el.rowGroups.find((g) => g.total)?.totalLabel || 'Total', totBg, { bold: true });
+      body = (
+        <>
+          <Rect width={w} height={h} stroke="#94A3B8" dash={[4, 3]} strokeWidth={1} />
+          {cells}
+          <Text y={h - 14} x={4} text={`⊞ ${el.dataSource || 'sem dados'} · grupos dinâmicos`} fontSize={10} fill="#64748B" />
         </>
       );
       break;

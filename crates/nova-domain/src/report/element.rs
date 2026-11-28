@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::MatrixSpec;
+
 /// Elemento posicionado dentro de uma banda. Coordenadas e dimensões em milímetros,
 /// relativas ao canto superior esquerdo da banda (dentro das margens da página).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -57,9 +59,24 @@ pub enum ElementKind {
     },
     /// Tabela com quebra de página dinâmica e cabeçalho repetido.
     Table(TableSpec),
+    /// Matriz (cross-tab) com grupos dinâmicos de linha/coluna e totais.
+    Matrix(MatrixSpec),
 }
 
 impl ElementKind {
+    /// Query consumida por regiões de dados (tabela/matriz).
+    pub fn data_source(&self) -> Option<&str> {
+        match self {
+            ElementKind::Table(t) => Some(&t.data_source),
+            ElementKind::Matrix(m) => Some(&m.data_source),
+            _ => None,
+        }
+    }
+
+    pub fn is_data_region(&self) -> bool {
+        matches!(self, ElementKind::Table(_) | ElementKind::Matrix(_))
+    }
+
     pub fn type_name(&self) -> &'static str {
         match self {
             ElementKind::Label { .. } => "label",
@@ -68,6 +85,7 @@ impl ElementKind {
             ElementKind::Line { .. } => "line",
             ElementKind::Rectangle { .. } => "rectangle",
             ElementKind::Table(_) => "table",
+            ElementKind::Matrix(_) => "matrix",
         }
     }
 }

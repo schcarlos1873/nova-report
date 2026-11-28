@@ -28,6 +28,7 @@ const PREFIX: Record<ElementType, string> = {
   line: 'lin',
   rectangle: 'rct',
   table: 'tbl',
+  matrix: 'mtx',
 };
 
 export function createElement(
@@ -69,6 +70,23 @@ export function createElement(
         repeatHeader: true,
         headerBackground: '#E2E8F0',
         width: 100,
+        height: 20,
+        style: { ...DEFAULT_STYLE, fontSize: 9 },
+      };
+      break;
+    case 'matrix':
+      el = {
+        ...base,
+        type,
+        dataSource: queries[0] ?? '',
+        rowGroups: [{ name: 'linha', expression: 'Fields.categoria', label: 'Categoria', total: true }],
+        columnGroups: [{ name: 'coluna', expression: 'Fields.periodo', total: true }],
+        values: [{ caption: 'Valor', expression: 'Fields.valor', aggregate: 'sum', format: 'number:2', align: 'right', width: 22 }],
+        rowHeaderWidth: 35,
+        headerBackground: '#E2E8F0',
+        totalBackground: '#F1F5F9',
+        repeatHeader: true,
+        width: 120,
         height: 20,
         style: { ...DEFAULT_STYLE, fontSize: 9 },
       };

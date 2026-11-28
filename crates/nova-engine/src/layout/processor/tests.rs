@@ -171,3 +171,175 @@ fn image_refs_and_report_info() {
     assert!(texts(header).contains(&"vendas.nrep|Equipe".to_string()));
     assert_eq!(out.assets.len(), 1, "logo e foto geram a mesma data URI e compartilham o recurso: {:?}", out.assets.keys());
 }
+
+fn matrix_report(matrix: &str) -> ReportDefinition {
+    let json = format!(
+        r##"{{
+      "meta": {{ "title": "Matriz", "paperSize": "A4", "orientation": "landscape" }},
+      "dataSources": [{{ "id": "ds", "provider": "sqlite", "options": {{"path": "x.db"}},
+                        "queries": [{{ "name": "Vendas", "sql": "SELECT * FROM vendas" }}] }}],
+      "bands": [
+        {{ "type": "reportHeader", "height": 30, "elements": [
+          {{ "id": "mx", "type": "matrix", "dataSource": "Vendas", "x": 0, "y": 0, "width": 150, "height": 30, {matrix} }} ]}}
+      ]
+    }}"##
+    );
+    ReportDefinition::from_json(&json).unwrap()
+}
+
+/// regiao, cidade, ano, valor (ano 2024 sem vendas em Recife; uma região nula).
+fn sales() -> DataContext {
+    let mut b = DataFrameBuilder::new(vec![
+        ("regiao".into(), ColumnKind::Text),
+        ("cidade".into(), ColumnKind::Text),
+        ("ano".into(), ColumnKind::Int),
+        ("valor".into(), ColumnKind::Float),
+    ]);
+    let rows: [(Option<&str>, &str, i64, f64); 7] = [
+        (Some("Sul"), "Curitiba", 2023, 10.0),
+        (Some("Nordeste"), "Recife", 2023, 5.0),
+        (Some("Sul"), "Porto Alegre", 2024, 7.0),
+        (Some("Sul"), "Curitiba", 2024, 3.0),
+        (Some("Sul"), "Curitiba", 2023, 2.0),
+        (None, "Desconhecida", 2024, 1.0),
+        (Some("Nordeste"), "Salvador", 2024, 4.0),
+    ];
+    for (r, c, a, v) in rows {
+        b.push_row(vec![
+            r.map_or(CellValue::Null, |s| CellValue::Text(s.into())),
+            CellValue::Text(c.into()),
+            CellValue::Int(a),
+            CellValue::Float(v),
+        ]);
+    }
+    let mut datasets = HashMap::new();
+    datasets.insert("Vendas".to_string(), b.finish().unwrap());
+    DataContext { datasets, ..Default::default() }
+}
+
+fn matrix_of(out: &crate::render::RenderedReport) -> (Vec<Vec<String>>, Vec<Vec<String>>, Vec<f64>) {
+    let RenderedElement::Table { headers, rows, columns_width_mm, .. } = &out.flow_bands[0].elements[0] else { panic!("sem tabela") };
+    let t = |v: &Vec<Vec<crate::render::TableCell>>| v.iter().map(|r| r.iter().map(|c| c.text.clone()).collect()).collect();
+    (t(headers), t(rows), columns_width_mm.clone())
+}
+
+#[test]
+fn matrix_nested_rows_with_subtotals_and_column_total() {
+    let def = matrix_report(
+        r#""rowGroups": [
+             { "name": "regiao", "expression": "Fields.regiao", "label": "Região", "total": true },
+             { "name": "cidade", "expression": "Fields.cidade", "label": "Cidade", "total": true, "totalLabel": "Subtotal" } ],
+           "columnGroups": [ { "name": "ano", "expression": "Fields.ano", "total": true } ],
+           "values": [ { "caption": "Valor", "expression": "Fields.valor", "format": "number:1" } ]"#,
+    );
+    assert!(def.ensure_valid().is_ok(), "{:?}", def.validate());
+    let out = ReportProcessor::new(&def, &sales(), None).process().unwrap();
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let (headers, rows, widths) = matrix_of(&out);
+    assert_eq!(headers, vec![vec!["Região", "Cidade", "2023", "2024", "Total"]]);
+    assert_eq!(widths.len(), 5);
+    assert_eq!(
+        rows,
+        vec![
+            vec!["Nordeste", "Recife", "5,0", "", "5,0"],
+            vec!["Salvador", "", "4,0", "4,0"],
+            vec!["Subtotal", "5,0", "4,0", "9,0"],
+            vec!["Sul", "Curitiba", "12,0", "3,0", "15,0"],
+            vec!["Porto Alegre", "", "7,0", "7,0"],
+            vec!["Subtotal", "12,0", "10,0", "22,0"],
+            vec!["(vazio)", "Desconhecida", "", "1,0", "1,0"],
+            vec!["Subtotal", "", "1,0", "1,0"],
+            vec!["Total", "17,0", "15,0", "32,0"],
+        ]
+    );
+    let RenderedElement::Table { rows: cells, .. } = &out.flow_bands[0].elements[0] else { panic!() };
+    assert_eq!(cells[0][0].rowspan, 3, "região mescla cidades + subtotal");
+    assert_eq!(cells[8][0].colspan, 2, "total geral ocupa as colunas de cabeçalho");
+    assert!(cells[8][1].bold);
+
+    // compila no Typst (rowspan/colspan válidos)
+    let compiled = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap_or_else(|e| panic!("{e}"));
+    assert!(compiled.to_pdf().unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
+fn matrix_multiple_measures_desc_sort_and_nested_columns() {
+    let def = matrix_report(
+        r#""rowGroups": [ { "name": "ano", "expression": "Fields.ano", "sort": "desc" } ],
+           "columnGroups": [
+             { "name": "regiao", "expression": "COALESCE(Fields.regiao, 'N/D')" },
+             { "name": "cidade", "expression": "Fields.cidade", "total": true } ],
+           "values": [
+             { "caption": "Soma", "expression": "Fields.valor" },
+             { "caption": "Qtd", "expression": "Fields.valor", "aggregate": "count" } ],
+           "cornerText": "Vendas""#,
+    );
+    let out = ReportProcessor::new(&def, &sales(), None).process().unwrap();
+    assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+    assert!(out.warnings[0].contains("ultrapassa a largura útil"), "largura excedida é avisada, não truncada");
+    let (headers, rows, widths) = matrix_of(&out);
+    assert_eq!(headers[0], vec!["Vendas", "N/D", "Nordeste", "Sul"]);
+    assert_eq!(headers[1], vec!["Desconhecida", "Total", "Recife", "Salvador", "Total", "Curitiba", "Porto Alegre", "Total"]);
+    assert_eq!(headers[2][0], "ano");
+    assert_eq!(headers[2].len(), 1 + 8 * 2);
+    assert_eq!(widths.len(), 1 + 8 * 2);
+    assert_eq!(rows[0][0], "2024");
+    assert_eq!(rows[1][0], "2023");
+    // Sul/Curitiba em 2023: soma 12, 2 registros
+    assert_eq!(&rows[1][11..13], &["12".to_string(), "2".to_string()]);
+    let RenderedElement::Table { headers: cells, .. } = &out.flow_bands[0].elements[0] else { panic!() };
+    assert_eq!(cells[0][0].rowspan, 2);
+    assert_eq!(cells[0][3].colspan, 6, "Sul = (Curitiba, Porto Alegre, Total) × 2 medidas");
+    ReportCompiler::new(FONTS.clone()).compile(&out).unwrap_or_else(|e| panic!("{e}"));
+}
+
+#[test]
+fn matrix_limits_columns_and_flags_non_numeric_values() {
+    let def = matrix_report(
+        r#""rowGroups": [ { "name": "regiao", "expression": "Fields.regiao" } ],
+           "columnGroups": [ { "name": "cidade", "expression": "Fields.cidade" } ],
+           "values": [ { "caption": "V", "expression": "Fields.cidade" } ],
+           "maxColumns": 2"#,
+    );
+    let out = ReportProcessor::new(&def, &sales(), None).process().unwrap();
+    let (_, rows, widths) = matrix_of(&out);
+    assert_eq!(widths.len(), 3);
+    assert!(out.warnings.iter().any(|w| w.contains("limitada a 2 de 5")), "{:?}", out.warnings);
+    assert!(out.warnings.iter().any(|w| w.contains("não numéricos")), "{:?}", out.warnings);
+    assert!(rows.iter().flatten().any(|c| c == "#ERRO"));
+}
+
+#[test]
+fn matrix_empty_dataset_and_missing_dataset() {
+    let def = matrix_report(
+        r#""rowGroups": [ { "name": "regiao", "expression": "Fields.regiao" } ],
+           "values": [ { "caption": "V", "expression": "Fields.valor" } ]"#,
+    );
+    let mut ctx = sales();
+    let empty = ctx.datasets["Vendas"].head(Some(0));
+    ctx.datasets.insert("Vendas".into(), empty);
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    let (headers, rows, _) = matrix_of(&out);
+    assert_eq!(headers, vec![vec!["regiao", "V"]]);
+    assert_eq!(rows, vec![vec!["Sem dados"]]);
+    ReportCompiler::new(FONTS.clone()).compile(&out).unwrap_or_else(|e| panic!("{e}"));
+
+    let out = ReportProcessor::new(&def, &DataContext::default(), None).process().unwrap();
+    assert!(out.warnings.iter().any(|w| w.contains("não carregado")));
+}
+
+#[test]
+fn matrix_round_trips_and_validates() {
+    let def = matrix_report(
+        r#""rowGroups": [ { "name": "g", "expression": "Fields.regiao" }, { "name": "g", "expression": "" } ],
+           "values": []"#,
+    );
+    let json = def.to_canonical_json().unwrap();
+    assert_eq!(ReportDefinition::from_json(&json).unwrap(), def);
+    assert!(json.contains("\"type\": \"matrix\""));
+    let msgs: Vec<_> = def.validate().into_iter().map(|i| i.message).collect();
+    assert!(msgs.iter().any(|m| m.contains("sem valores")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("duplicado")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("expressão vazia")), "{msgs:?}");
+    assert!(!def.is_parameter_only_query("Vendas"));
+}

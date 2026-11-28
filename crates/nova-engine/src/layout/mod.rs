@@ -2,6 +2,7 @@
 //! avalia expressões e produz o [`RenderedReport`].
 
 mod assets;
+mod matrix;
 mod processor;
 
 pub use assets::{AssetResolver, field_image_source, sniff_image_mime};

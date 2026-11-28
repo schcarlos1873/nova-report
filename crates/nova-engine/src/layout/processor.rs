@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use nova_domain::report::{
-    Align, Band, BandType, ElementKind, ImageFit, ImageKind, LineDirection, ReportDefinition, ReportElement,
-    TableSpec, VerticalAlign, image_ref,
+    Align, Band, BandType, ElementKind, ImageFit, ImageKind, LineDirection, MatrixSpec, ReportDefinition,
+    ReportElement, TableSpec, VerticalAlign, image_ref,
 };
 use polars::prelude::DataFrame;
 
@@ -343,6 +343,7 @@ impl<'a> ReportProcessor<'a> {
                 ))
             }
             ElementKind::Table(spec) => self.render_table(el, spec).map(|t| (t, bottom)),
+            ElementKind::Matrix(spec) => self.render_matrix(el, spec).map(|t| (t, bottom)),
         }
     }
 
@@ -423,7 +424,53 @@ impl<'a> ReportProcessor<'a> {
     }
 }
 
-fn align_str(a: Align) -> &'static str {
+impl ReportProcessor<'_> {
+    /// Matrizes usam seu próprio dataset (como tabelas); o contexto do relatório é restaurado ao final.
+    fn render_matrix(&mut self, el: &ReportElement, spec: &MatrixSpec) -> Option<RenderedElement> {
+        let Some(df) = self.data.datasets.get(&spec.data_source).cloned() else {
+            self.warn(&el.id, format!("dataset '{}' não carregado", spec.data_source));
+            return None;
+        };
+        let height = df.height();
+        let ((start, len), row) = self.engine.position();
+        self.engine.set_dataset(Some(df));
+        let style = super::matrix::CellStyle { text_color: el.style.color.clone() };
+        let result = super::matrix::build(&mut self.engine, spec, height, &style);
+        self.engine.set_dataset(self.main.clone());
+        self.engine.set_range(start, len);
+        self.engine.set_row(row);
+
+        let table = match result {
+            Ok(t) => t,
+            Err(e) => {
+                self.warn(&el.id, format!("matriz: {e}"));
+                return None;
+            }
+        };
+        for w in &table.warnings {
+            self.warn(&el.id, w);
+        }
+        let width: f64 = table.columns_width_mm.iter().sum();
+        let printable = self.def.page_geometry().printable_width();
+        if el.x + width > printable + 0.5 {
+            self.warn(&el.id, format!("matriz com {width:.1} mm ultrapassa a largura útil ({printable:.1} mm)"));
+        }
+        Some(RenderedElement::Table {
+            x_mm: el.x,
+            y_mm: el.y,
+            columns_width_mm: table.columns_width_mm,
+            headers: table.headers,
+            rows: table.rows,
+            footers: vec![],
+            repeat_header: spec.repeat_header,
+            font_family: el.style.font_family.clone(),
+            font_size_pt: el.style.font_size,
+            zebra_hex: None,
+        })
+    }
+}
+
+pub(super) fn align_str(a: Align) -> &'static str {
     match a {
         Align::Left => "left",
         Align::Center => "center",

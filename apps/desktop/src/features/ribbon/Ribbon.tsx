@@ -280,6 +280,7 @@ export function Ribbon() {
     { type: 'label', icon: 'T', label: 'Texto' },
     { type: 'expression', icon: 'ƒx', label: 'Campo' },
     { type: 'table', icon: '▦', label: 'Tabela' },
+    { type: 'matrix', icon: '⊞', label: 'Matriz' },
     { type: 'image', icon: '🖼', label: 'Imagem' },
     { type: 'line', icon: '╱', label: 'Linha' },
     { type: 'rectangle', icon: '▭', label: 'Retângulo' },

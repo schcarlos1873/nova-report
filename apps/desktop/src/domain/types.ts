@@ -40,6 +40,42 @@ export interface TableColumn {
   footer?: string;
 }
 
+export type MatrixAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'distinctCount';
+
+export interface MatrixGroup {
+  name: string;
+  expression: string;
+  label?: string;
+  sort?: 'asc' | 'desc';
+  /** Total depois das instâncias do grupo, no escopo do grupo pai. */
+  total?: boolean;
+  totalLabel?: string;
+}
+
+export interface MatrixValue {
+  caption: string;
+  expression: string;
+  aggregate?: MatrixAggregate;
+  format?: string;
+  align?: Align;
+  width?: number;
+}
+
+export interface MatrixSpec {
+  dataSource: string;
+  rowGroups: MatrixGroup[];
+  columnGroups: MatrixGroup[];
+  values: MatrixValue[];
+  cornerText?: string;
+  rowHeaderWidth?: number;
+  headerBackground?: string;
+  totalBackground?: string;
+  emptyText?: string;
+  nullLabel?: string;
+  maxColumns?: number;
+  repeatHeader?: boolean;
+}
+
 export type ElementKind =
   | { type: 'label'; text: string }
   | { type: 'expression'; expression: string; format?: string }
@@ -53,7 +89,8 @@ export type ElementKind =
       repeatHeader?: boolean;
       headerBackground?: string;
       zebraBackground?: string;
-    };
+    }
+  | ({ type: 'matrix' } & MatrixSpec);
 
 export type ElementType = ElementKind['type'];
 

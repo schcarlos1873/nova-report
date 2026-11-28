@@ -234,7 +234,7 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
             if el.x + el.width > geo.printable_width() + TOLERANCE_MM {
                 issues.warn(&epath, "elemento ultrapassa a largura útil da página");
             }
-            if el.y + el.height > band.height + TOLERANCE_MM && !matches!(el.kind, ElementKind::Table(_)) {
+            if el.y + el.height > band.height + TOLERANCE_MM && !el.kind.is_data_region() {
                 issues.warn(&epath, "elemento ultrapassa a altura da banda");
             }
             match &el.kind {
@@ -263,6 +263,7 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
                         issues.warn(&epath, "soma das larguras das colunas excede a largura útil");
                     }
                 }
+                ElementKind::Matrix(m) => validate_matrix(m, &epath, &query_names, geo.printable_width(), &mut issues),
                 _ => {}
             }
         }
@@ -306,4 +307,40 @@ fn dependency_cycle(params: &[crate::report::ParameterDef]) -> Option<Vec<String
     }
     let mut stack = Vec::new();
     params.iter().find_map(|p| visit(p.name.as_str(), &deps, &mut state, &mut stack))
+}
+
+fn validate_matrix(m: &super::MatrixSpec, path: &str, queries: &HashSet<&str>, printable: f64, issues: &mut Issues) {
+    if m.data_source.trim().is_empty() {
+        issues.error(path, "matriz sem query (dataSource)");
+    } else if !queries.contains(m.data_source.as_str()) {
+        issues.error(path, format!("query '{}' da matriz não existe", m.data_source));
+    }
+    if m.values.is_empty() {
+        issues.error(path, "matriz sem valores (medidas)");
+    }
+    if m.row_groups.is_empty() && m.column_groups.is_empty() {
+        issues.warn(path, "matriz sem grupos de linha nem de coluna: exibirá apenas o total geral");
+    }
+    let mut names = HashSet::new();
+    for g in m.row_groups.iter().chain(&m.column_groups) {
+        if g.name.trim().is_empty() {
+            issues.error(path, "grupo da matriz sem nome");
+        } else if !names.insert(g.name.as_str()) {
+            issues.error(path, format!("grupo '{}' duplicado na matriz", g.name));
+        }
+    }
+    for (p, expr) in m.expressions() {
+        if expr.trim().is_empty() {
+            issues.error(format!("{path}.{p}"), "expressão vazia");
+        }
+    }
+    if m.row_header_width <= 0.0 || m.values.iter().any(|v| v.width <= 0.0) {
+        issues.error(path, "larguras da matriz devem ser positivas");
+    }
+    if m.max_columns == 0 {
+        issues.error(path, "maxColumns deve ser maior que zero");
+    }
+    if m.static_width() > printable + TOLERANCE_MM {
+        issues.warn(path, "a matriz excede a largura útil mesmo sem colunas dinâmicas");
+    }
 }

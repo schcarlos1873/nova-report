@@ -20,3 +20,5 @@ description: A skill for generating Nova Reports to be used in any context. It c
 - [Especificação de Conectores Universais](./agents/universal_connectors_spec.md)
 - [Arquitetura de Parâmetros e Filtros em Cascata](./agents/arquitetura_de_par_metros_filtros_em_cascata.md)
 
+- [Barcodes e extensões plug-and-play](./barcode/SKILL.md)
+- [Matrix (cross-tab dinâmica)](./matrix/SKILL.md)

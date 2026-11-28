@@ -60,6 +60,14 @@ Decisões relevantes:
   condicional + deslocamento negativo do fluxo.
 * **Tabelas** quebram entre páginas com `table.header(repeat: true)`; elementos acima da tabela na
   mesma banda formam um bloco fixo.
+* **Matrizes** (`type: "matrix"`, `crates/nova-engine/src/layout/matrix.rs`) agrupam o dataset por
+  grupos hierárquicos de linha × coluna em uma única passada, agregam cada medida
+  (`sum`/`avg`/`min`/`max`/`count`/`distinctCount`) no escopo da interseção e são projetadas como
+  tabela Typst com `colspan`/`rowspan` — preview e PDF usam o mesmo caminho das tabelas. Ordem
+  determinística (números → textos → nulos por último), total de grupo = escopo do grupo pai,
+  interseção vazia = `emptyText`, valor não numérico = `#ERRO` + aviso. Colunas além de `maxColumns`
+  e largura acima da útil geram aviso (sem truncamento silencioso). XLSX/CSV continuam exportando os
+  datasets brutos, não a projeção da matriz.
 * **Can-grow**: altura estimada pela métrica média da fonte (heurística conservadora).
 
 ## Conectores

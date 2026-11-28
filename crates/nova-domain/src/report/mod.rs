@@ -8,6 +8,7 @@ mod data_source;
 mod element;
 mod geometry;
 mod image;
+mod matrix;
 pub mod sql;
 mod validation;
 
@@ -17,6 +18,7 @@ pub use element::{
     Align, ElementKind, ImageFit, LineDirection, ReportElement, Style, TableColumn, TableSpec,
     VerticalAlign,
 };
+pub use matrix::{MatrixAggregate, MatrixGroup, MatrixSpec, MatrixValue, SortDirection};
 pub use image::{IMAGE_REF_PREFIX, ImageKind, ImageResource, image_ref};
 pub use geometry::{Margins, Orientation, PageGeometry, PaperSize, PaperSizeMm};
 pub use validation::{Severity, ValidationIssue};
@@ -237,7 +239,7 @@ impl ReportDefinition {
         let lookup = self.parameters.iter().any(|p| p.available_values.as_ref().is_some_and(|a| a.query == name));
         let in_layout = self.bands.iter().any(|b| {
             b.data_source.as_deref() == Some(name)
-                || b.elements.iter().any(|e| matches!(&e.kind, ElementKind::Table(t) if t.data_source == name))
+                || b.elements.iter().any(|e| e.kind.data_source() == Some(name))
         });
         lookup && !in_layout
     }

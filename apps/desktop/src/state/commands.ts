@@ -17,7 +17,7 @@ export function selectedElements(): ReportElement[] {
 }
 
 /** Tipos com propriedades de texto (fonte, cor, alinhamento). */
-export const TEXT_TYPES: ElementType[] = ['label', 'expression', 'table'];
+export const TEXT_TYPES: ElementType[] = ['label', 'expression', 'table', 'matrix'];
 export const hasText = (e: ReportElement) => TEXT_TYPES.includes(e.type);
 
 export const MIXED = Symbol('misto');
@@ -295,7 +295,7 @@ export async function removeDataSource(id: string) {
 function renameQueryRefs(d: Draft<ReportDefinition>, old: string, name: string) {
   for (const b of d.bands) {
     if (b.dataSource === old) b.dataSource = name;
-    for (const e of b.elements) if (e.type === 'table' && e.dataSource === old) e.dataSource = name;
+    for (const e of b.elements) if ((e.type === 'table' || e.type === 'matrix') && e.dataSource === old) e.dataSource = name;
   }
   for (const p of d.parameters) if (p.availableValues?.query === old) p.availableValues.query = name;
   for (const img of d.images ?? []) if (img.query === old) img.query = name;

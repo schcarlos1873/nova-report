@@ -1,5 +1,5 @@
 import type { Draft } from 'immer';
-import { IMAGE_REF_PREFIX, type Align, type Band, type PaperSize, type ReportElement, type Style, type TableColumn, type VerticalAlign } from '../../domain/types';
+import { IMAGE_REF_PREFIX, type Align, type Band, type MatrixAggregate, type MatrixGroup, type MatrixValue, type PaperSize, type ReportElement, type Style, type TableColumn, type VerticalAlign } from '../../domain/types';
 import { BAND_LABELS, pageSize, printableWidth } from '../../domain/geometry';
 import { ColorInput, Field, NumberInput, Section, Select, TextInput, Toggle } from '../../components/ui';
 import { draftElement, findElement, useReport } from '../../state/reportStore';
@@ -22,6 +22,7 @@ const TYPE_NAMES: Record<ReportElement['type'], string> = {
   line: 'Linha',
   rectangle: 'Retângulo',
   table: 'Tabela',
+  matrix: 'Matriz',
 };
 const VALIGN: { value: VerticalAlign; label: string }[] = [
   { value: 'top', label: 'Topo' },
@@ -126,6 +127,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
           </Field>
         )}
         {el.type === 'table' && <TableProps el={el} queries={queries} edit={edit} />}
+        {el.type === 'matrix' && <MatrixProps el={el} queries={queries} edit={edit} />}
       </Section>
 
       <Section title="Posição e tamanho (mm)">
@@ -156,7 +158,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
             <Field label="Alinhamento"><Select value={el.style.align} options={ALIGN} onChange={(v) => setStyle('align', v)} /></Field>
             <Field label="Vertical"><Select value={el.style.verticalAlign} options={VALIGN} onChange={(v) => setStyle('verticalAlign', v)} /></Field>
           </div>
-          {el.type !== 'table' && (
+          {el.type !== 'table' && el.type !== 'matrix' && (
             <Toggle label="Pode crescer (quebra de linha)" checked={!!el.canGrow} onChange={(v) => edit('grow', (e) => void (e.canGrow = v || undefined))} />
           )}
         </Section>
@@ -236,6 +238,134 @@ function TableProps({
         }
       >
         + Coluna
+      </button>
+    </>
+  );
+}
+
+const AGGREGATES: { value: MatrixAggregate; label: string }[] = [
+  { value: 'sum', label: 'Soma' },
+  { value: 'avg', label: 'Média' },
+  { value: 'min', label: 'Mínimo' },
+  { value: 'max', label: 'Máximo' },
+  { value: 'count', label: 'Contagem' },
+  { value: 'distinctCount', label: 'Contagem distinta' },
+];
+
+type MatrixEl = Extract<ReportElement, { type: 'matrix' }>;
+type Axis = 'rowGroups' | 'columnGroups';
+
+function MatrixProps({
+  el,
+  queries,
+  edit,
+}: {
+  el: MatrixEl;
+  queries: string[];
+  edit: (field: string, recipe: (el: Draft<ReportElement>) => void) => void;
+}) {
+  const editM = (field: string, recipe: (m: Draft<MatrixEl>) => void) =>
+    edit(field, (e) => {
+      if (e.type === 'matrix') recipe(e);
+    });
+  const editGroup = (axis: Axis, i: number, field: string, recipe: (g: Draft<MatrixGroup>) => void) =>
+    editM(`${axis}${i}.${field}`, (m) => {
+      if (m[axis][i]) recipe(m[axis][i]);
+    });
+  const editValue = (i: number, field: string, recipe: (v: Draft<MatrixValue>) => void) =>
+    editM(`val${i}.${field}`, (m) => {
+      if (m.values[i]) recipe(m.values[i]);
+    });
+  const move = <T,>(list: T[], i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+  };
+  const uniqueName = (base: string) => {
+    const used = new Set([...el.rowGroups, ...el.columnGroups].map((g) => g.name));
+    let n = 1;
+    while (used.has(`${base}${n}`)) n++;
+    return `${base}${n}`;
+  };
+
+  const groups = (axis: Axis, title: string, base: string) => (
+    <>
+      <h4 className="sub">{title} <small className="muted">(externo → interno)</small></h4>
+      {el[axis].length === 0 && <p className="muted">Sem grupos: um único {axis === 'rowGroups' ? 'total por linha' : 'conjunto de colunas'}.</p>}
+      {el[axis].map((g, i) => (
+        <div key={`${axis}${i}`} className="table-col">
+          <div className="row">
+            <TextInput value={g.name} onCommit={(v) => editGroup(axis, i, 'name', (x) => void (x.name = v.trim() || x.name))} />
+            <button className="icon-btn" title="Mover para fora" disabled={i === 0} onClick={() => editM(axis, (m) => move(m[axis], i, -1))}>↑</button>
+            <button className="icon-btn" title="Mover para dentro" disabled={i === el[axis].length - 1} onClick={() => editM(axis, (m) => move(m[axis], i, 1))}>↓</button>
+            <button className="icon-btn" title="Remover grupo" onClick={() => editM(axis, (m) => void m[axis].splice(i, 1))}>×</button>
+          </div>
+          <Field label="Agrupar por">
+            <ExpressionField value={g.expression} onCommit={(v) => editGroup(axis, i, 'e', (x) => void (x.expression = v ?? ''))} />
+          </Field>
+          {axis === 'rowGroups' && (
+            <Field label="Rótulo">
+              <TextInput value={g.label ?? ''} placeholder={g.name} onCommit={(v) => editGroup(axis, i, 'l', (x) => void (x.label = v || undefined))} />
+            </Field>
+          )}
+          <div className="row gap">
+            <Select value={g.sort ?? 'asc'} options={[{ value: 'asc', label: 'Crescente' }, { value: 'desc', label: 'Decrescente' }]}
+              onChange={(v) => editGroup(axis, i, 's', (x) => void (x.sort = v === 'desc' ? 'desc' : undefined))} />
+            <Toggle label="Total" checked={!!g.total} onChange={(v) => editGroup(axis, i, 't', (x) => void (x.total = v || undefined))} />
+          </div>
+          {g.total && (
+            <TextInput value={g.totalLabel ?? ''} placeholder="Total" onCommit={(v) => editGroup(axis, i, 'tl', (x) => void (x.totalLabel = v || undefined))} />
+          )}
+        </div>
+      ))}
+      <button onClick={() => editM(axis, (m) => void m[axis].push({ name: uniqueName(base), expression: 'Fields.campo' }))}>+ Grupo</button>
+    </>
+  );
+
+  return (
+    <>
+      <Field label="Dados (query)">
+        <Select value={el.dataSource || undefined} options={queries} onChange={(v) => editM('ds', (m) => void (m.dataSource = v))} />
+      </Field>
+      <Toggle label="Repetir cabeçalho" checked={el.repeatHeader !== false} onChange={(v) => editM('rep', (m) => void (m.repeatHeader = v))} />
+      <div className="grid2">
+        <Field label="Fundo cabeçalho"><ColorInput value={el.headerBackground} onCommit={(v) => editM('hbg', (m) => void (m.headerBackground = v))} /></Field>
+        <Field label="Fundo totais"><ColorInput value={el.totalBackground} onCommit={(v) => editM('tbg', (m) => void (m.totalBackground = v))} /></Field>
+        <Field label="Larg. cab. linha (mm)"><NumberInput value={el.rowHeaderWidth ?? 35} min={1} onCommit={(v) => editM('rhw', (m) => void (m.rowHeaderWidth = v))} /></Field>
+        <Field label="Máx. colunas" hint="Colunas dinâmicas além do limite são omitidas com aviso">
+          <NumberInput value={el.maxColumns ?? 60} min={1} step={1} onCommit={(v) => editM('maxc', (m) => void (m.maxColumns = Math.max(1, Math.round(v))))} />
+        </Field>
+      </div>
+      <Field label="Canto"><TextInput value={el.cornerText ?? ''} onCommit={(v) => editM('corner', (m) => void (m.cornerText = v || undefined))} /></Field>
+      <div className="grid2">
+        <Field label="Célula vazia"><TextInput value={el.emptyText ?? ''} placeholder="(em branco)" onCommit={(v) => editM('empty', (m) => void (m.emptyText = v || undefined))} /></Field>
+        <Field label="Rótulo de nulo"><TextInput value={el.nullLabel ?? '(vazio)'} onCommit={(v) => editM('null', (m) => void (m.nullLabel = v))} /></Field>
+      </div>
+
+      {groups('rowGroups', 'Grupos de linha', 'linha')}
+      {groups('columnGroups', 'Grupos de coluna', 'coluna')}
+
+      <h4 className="sub">Valores</h4>
+      {el.values.length === 0 && <p className="muted">Adicione ao menos um valor.</p>}
+      {el.values.map((v, i) => (
+        <div key={`v${i}`} className="table-col">
+          <div className="row">
+            <TextInput value={v.caption} onCommit={(t) => editValue(i, 'c', (x) => void (x.caption = t))} />
+            <NumberInput value={v.width ?? 22} min={1} onCommit={(n) => editValue(i, 'w', (x) => void (x.width = n))} />
+            <button className="icon-btn" title="Remover valor" onClick={() => editM('vals', (m) => void m.values.splice(i, 1))}>×</button>
+          </div>
+          <ExpressionField value={v.expression} onCommit={(t) => editValue(i, 'e', (x) => void (x.expression = t ?? ''))} />
+          <div className="row">
+            <Select value={v.aggregate ?? 'sum'} options={AGGREGATES} onChange={(a) => editValue(i, 'agg', (x) => void (x.aggregate = a))} />
+            <Select value={v.format ?? ''} options={FORMATS} onChange={(f) => editValue(i, 'f', (x) => void (x.format = f || undefined))} />
+            <Select value={v.align ?? 'right'} options={ALIGN} onChange={(a) => editValue(i, 'a', (x) => void (x.align = a))} />
+          </div>
+        </div>
+      ))}
+      <button
+        onClick={() => editM('vals', (m) => void m.values.push({ caption: `Valor ${m.values.length + 1}`, expression: 'Fields.valor', aggregate: 'sum', align: 'right', width: 22 }))}
+      >
+        + Valor
       </button>
     </>
   );

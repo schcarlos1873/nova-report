@@ -69,6 +69,13 @@ impl DocumentService {
                             }
                         }
                     }
+                    ElementKind::Matrix(m) => {
+                        for (sub, expr) in m.expressions() {
+                            if !expr.trim().is_empty() {
+                                check(format!("{p}.{sub}"), expr);
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
