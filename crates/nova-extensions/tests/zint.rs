@@ -56,7 +56,9 @@ fn builtin_zint_is_active_with_matching_integrity() {
     assert_eq!(info.state, ExtensionState::Active, "{:?}", info.diagnostics);
     assert!(info.diagnostics.is_empty(), "{:?}", info.diagnostics);
     let ids: Vec<String> = reg.symbologies().into_iter().map(|s| s.id).collect();
-    assert_eq!(ids, ["code128", "qrcode", "datamatrix"]);
+    for id in ["code128", "code39", "code39ext", "gs1-128", "ean13", "itf14", "qrcode", "datamatrix", "pdf417", "ean13-cc"] {
+        assert!(ids.iter().any(|x| x == id), "falta {id}");
+    }
     let wasm = nova_extensions::ZINT.files.iter().find(|(p, _)| *p == "encoder.wasm").unwrap().1;
     assert_eq!(info.integrity.as_deref(), Some(integrity::compute(wasm).as_str()));
 }
@@ -67,6 +69,7 @@ fn round_trip_pilot_symbologies() {
     let cases = [
         ("code128", "NOVA-REPORT-0001234", serde_json::json!({})),
         ("code128", "540123456789", serde_json::json!({ "show-hrt": false })), // trecho numérico → subconjunto C
+        ("code39", "P14015248", serde_json::json!({})),
         ("qrcode", "https://example.com/lote/ABC123?q=42", serde_json::json!({ "option-1": 4 })),
         ("datamatrix", "P14015248Q900 Bobina 540", serde_json::json!({})),
     ];
@@ -148,4 +151,71 @@ fn default_fuel_has_tenfold_headroom() {
     }
     println!("QR 40-L com 4000 caracteres alfanuméricos consome ~{hi} de combustível");
     assert!(SandboxLimits::default().fuel >= hi * 10, "limite padrão < 10× o maior caso ({hi})");
+}
+
+/// Dígito verificador mod 43 do Code 39 (ISO/IEC 16388, anexo).
+fn mod43(data: &str) -> char {
+    const SET: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%";
+    let sum: usize = data.chars().map(|c| SET.find(c).unwrap()).sum();
+    SET.chars().nth(sum % 43).unwrap()
+}
+
+#[test]
+fn code39_check_digit_round_trip() {
+    let reg = registry();
+    let data = "SZ9A-0608 015001";
+    let plot = reg.encode(&req("code39", data, serde_json::json!({ "option-2": 1 }))).unwrap();
+    // o leitor devolve os dados + o verificador (não o remove sem configuração própria)
+    assert_eq!(decode(&plot), format!("{data}{}", mod43(data)));
+    let plain = reg.encode(&req("code39", data, serde_json::json!({}))).unwrap();
+    assert_eq!(decode(&plain), data);
+}
+
+#[test]
+fn code39_character_sets() {
+    let reg = registry();
+    // Code 39: 0-9, A-Z, espaço e - . $ / + %. O Zint converte minúsculas em maiúsculas…
+    let up = reg.encode(&req("code39", "Bobina", serde_json::json!({}))).unwrap();
+    assert_eq!(up.strings[0].text, "*BOBINA*", "o HRT do Zint mostra os asteriscos de start/stop");
+    assert_eq!(decode(&up), "BOBINA");
+    // …e recusa o que não existe no conjunto, com código estruturado
+    let e = reg.encode(&req("code39", "LOTE#12", serde_json::json!({}))).unwrap_err();
+    assert_eq!(e.code, EncodeErrorCode::InvalidChar, "{e}");
+    // Full ASCII codifica minúsculas (pares de caracteres do Code 39)
+    let full = reg.encode(&req("code39ext", "Bobina", serde_json::json!({}))).unwrap();
+    let plain = reg.encode(&req("code39", "BOBINA", serde_json::json!({}))).unwrap();
+    assert!(full.width > plain.width, "Full ASCII usa mais módulos para minúsculas");
+}
+
+/// SRS §6: toda simbologia declarada codifica a própria amostra (com os padrões do manifesto).
+/// As que o rxing lê são decodificadas da imagem rasterizada (critério DEC); as demais ficam
+/// para o teste diferencial contra a BWIPP (critério DIF, fase 8).
+#[test]
+fn every_declared_symbology_encodes_its_sample() {
+    let reg = registry();
+    let syms = reg.symbologies();
+    assert!(syms.len() >= 59, "{} simbologias", syms.len());
+    let decodable = [
+        "code128", "gs1-128", "code39", "code93", "codabar", "ean13", "ean8", "upca", "upce", "itf", "itf14", "dun14",
+        "telepen", "qrcode", "microqr", "rmqr", "datamatrix", "aztec", "pdf417", "dbar-omni", "dbar-exp",
+    ];
+    let mut failures = Vec::new();
+    for s in &syms {
+        let sample = s.sample.clone().unwrap_or_else(|| panic!("{} sem amostra", s.id));
+        match reg.encode(&req(&s.id, &sample, serde_json::json!({}))) {
+            Ok(plot) => {
+                if plot.rectangles.is_empty() && plot.hexagons.is_empty() && plot.circles.is_empty() {
+                    failures.push(format!("{}: símbolo vazio", s.id));
+                }
+                if decodable.contains(&s.id.as_str()) {
+                    let (img, w, h) = raster(&plot, 4.0);
+                    if rxing::helpers::detect_in_luma(img, w, h, None).is_err() {
+                        failures.push(format!("{}: não decodificou", s.id));
+                    }
+                }
+            }
+            Err(e) => failures.push(format!("{} ({sample}): {e}", s.id)),
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
 }

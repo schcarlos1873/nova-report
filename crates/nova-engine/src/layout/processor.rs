@@ -41,6 +41,10 @@ pub struct ReportProcessor<'a> {
 
 impl<'a> ReportProcessor<'a> {
     pub fn new(def: &'a ReportDefinition, data: &'a DataContext, base_dir: Option<&Path>) -> Self {
+        // idioma de formatação do relatório para esta thread (números, moedas, datas)
+        crate::expression::format::set_locale(
+            def.meta.locale.as_deref().and_then(crate::expression::format::Locale::parse).unwrap_or_default(),
+        );
         let mut engine = FormulaEngine::new(&data.parameters, &def.meta.title);
         engine.set_param_labels(&data.param_labels);
         engine.set_report_info("Author", def.meta.author.clone().unwrap_or_default());

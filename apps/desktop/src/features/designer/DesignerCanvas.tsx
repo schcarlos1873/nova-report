@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Layer, Line, Rect, Shape, Stage, Text, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { Band, ReportElement } from '../../domain/types';
-import { BAND_COLORS, BAND_LABELS, bandTitle, clamp, printableWidth, pxPerMm, pxToMm, round, sortBands } from '../../domain/geometry';
+import { t, useI18n, type MessageKey } from '../../i18n';
+import { BAND_COLORS, bandTitle, clamp, printableWidth, pxPerMm, pxToMm, round, sortBands } from '../../domain/geometry';
 import { draftElement, moveElementToBand, useReport } from '../../state/reportStore';
 import { useUi } from '../../state/uiStore';
 import { ElementNode } from './ElementNode';
@@ -31,6 +32,7 @@ interface DropTarget {
 }
 
 export function DesignerCanvas() {
+  useI18n((s) => s.locale); // títulos das bandas no idioma atual
   const report = useReport((s) => s.report);
   const update = useReport((s) => s.update);
   const { zoom, gridMm, snapToGrid, showGrid, selectedIds, selectedBandId, select, toggle } = useUi();
@@ -218,7 +220,7 @@ export function DesignerCanvas() {
       const t = r.tableColumn && tableAt(pt.l.band, pt.rawX, pt.rawY);
       target = { bandIdx: pt.bi, hint: r.hint, table: t ? { x: t.x, y: t.y, w: t.width, h: t.height } : undefined };
     } else {
-      target = { bandIdx: pt.bi, hint: `${payload.label ? `${payload.label} → ` : 'Inserir em '}${BAND_LABELS[pt.l.band.type]}` };
+      target = { bandIdx: pt.bi, hint: payload.label ? `${payload.label} → ${t(`band.${pt.l.band.type}` as MessageKey)}` : t('canvas.insertIn', { band: t(`band.${pt.l.band.type}` as MessageKey) }) };
     }
     if (target.bandIdx !== dropTarget?.bandIdx || target.hint !== dropTarget.hint) setDropTarget(target);
   };
@@ -256,7 +258,7 @@ export function DesignerCanvas() {
       if (res.tableColumn) select([res.tableColumn.tableId], band.id);
       // só o elemento solto: o rótulo/valor complementar fica em outra banda
       else if (res.inserts[0]) select([res.inserts[0].element.id], band.id);
-      if (res.bindDetail) useUi.getState().notify(`Detalhe associado à query ${res.bindDetail.query}`);
+      if (res.bindDetail) useUi.getState().notify(t('canvas.detailBound', { query: res.bindDetail.query }));
     } else {
       const el = elementForPayload(r, payload, pt.x, pt.y, widthMm);
       if (!el) return;

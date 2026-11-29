@@ -366,3 +366,13 @@ pub async fn read_file_data_uri(path: String) -> CmdResult<String> {
     let mime = nova_engine::layout::sniff_image_mime(&bytes).ok_or_else(|| AppError::Invalid(format!("{path}: formato de imagem não reconhecido")))?;
     Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
+
+/// SVG do barcode para o canvas (mesma engine do PDF). `sample` substitui expressões.
+#[tauri::command]
+pub async fn render_barcode_preview(
+    state: State<'_, AppState>,
+    element: nova_domain::report::ReportElement,
+    sample: Option<String>,
+) -> CmdResult<nova_application::BarcodePreview> {
+    state.render.barcode_preview(element, sample).await
+}

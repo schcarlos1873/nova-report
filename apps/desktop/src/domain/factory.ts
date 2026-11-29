@@ -76,11 +76,14 @@ export function createElement(
       };
       break;
     case 'barcode':
+      // padrão: Code 128; `extra` (barcodeDefaults) troca simbologia, tamanho e HRT
       el = {
         ...base,
         type,
         symbology: { extension: 'nova.barcode-zint', id: 'code128' },
+        valueKind: 'text',
         value: '0123456789',
+        hrt: { show: true },
         foreground: '#000000',
         width: 50,
         height: 15,

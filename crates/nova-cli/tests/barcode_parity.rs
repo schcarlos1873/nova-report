@@ -140,3 +140,78 @@ async fn rotulo_bob_540_example_renders_one_page_per_roll() {
     let res = render.preview(&def, &one, Some(examples), false).await.unwrap();
     assert_eq!(res.page_count, 1);
 }
+
+/// Canvas do designer (RF-BC-EL-06): SVG pela mesma engine; inválido vira placeholder + aviso.
+#[tokio::test]
+async fn barcode_preview_for_canvas() {
+    let home = tmp("home");
+    let (render, _) = in_process(&tmp("canvas"), &home);
+    let el = |v: serde_json::Value| -> nova_domain::report::ReportElement {
+        let mut base = serde_json::json!({ "id": "b", "x": 33, "y": 44, "width": 50, "height": 15, "type": "barcode",
+            "symbology": { "extension": "nova.barcode-zint", "id": "code128" }, "value": "ABC-123" });
+        base.as_object_mut().unwrap().extend(v.as_object().unwrap().clone());
+        serde_json::from_value(base).unwrap()
+    };
+    let ok = render.barcode_preview(el(serde_json::json!({})), None).await.unwrap();
+    assert!(ok.valid && !ok.sample && ok.warnings.is_empty(), "{:?}", ok.warnings);
+    assert!(ok.svg.starts_with("<svg") && ok.svg.contains("50mm") || ok.svg.contains("141.73"), "página do tamanho do elemento");
+
+    let bad = render
+        .barcode_preview(el(serde_json::json!({ "symbology": { "extension": "nova.barcode-zint", "id": "datamatrix" }, "value": "X".repeat(5000) })), None)
+        .await
+        .unwrap();
+    assert!(!bad.valid);
+    assert!(bad.warnings[0].contains("TOO_LONG"), "{:?}", bad.warnings);
+
+    let sample = render
+        .barcode_preview(el(serde_json::json!({ "valueKind": "expression", "value": "Fields.codigo" })), Some("SZ9A001".into()))
+        .await
+        .unwrap();
+    assert!(sample.valid && sample.sample);
+}
+
+/// Regressão: elemento mais largo que alto (ex.: Code 128 de 115 × 22 mm do rótulo) não pode
+/// virar uma página em pé no canvas, o que distorcia as barras.
+#[tokio::test]
+async fn barcode_preview_keeps_element_proportions() {
+    let home = tmp("home");
+    let (render, _) = in_process(&tmp("canvas-prop"), &home);
+    for (w, h) in [(115.0, 22.0), (14.0, 32.0), (20.0, 20.0)] {
+        let el: nova_domain::report::ReportElement = serde_json::from_value(serde_json::json!({
+            "id": "b", "x": 0, "y": 0, "width": w, "height": h, "type": "barcode",
+            "symbology": { "extension": "nova.barcode-zint", "id": "code128" }, "value": "0123456789",
+            "options": { "quiet-zones": false }, "size": { "mode": "fit" }, "hrt": { "show": false }
+        }))
+        .unwrap();
+        let p = render.barcode_preview(el, None).await.unwrap();
+        assert!(p.valid, "{:?}", p.warnings);
+        let attr = |name: &str| -> f64 {
+            let i = p.svg.find(&format!("{name}=\"")).unwrap() + name.len() + 2;
+            p.svg[i..].split('p').next().unwrap().parse().unwrap()
+        };
+        let mm = 25.4 / 72.0;
+        assert!((attr("width") * mm - w).abs() < 0.01 && (attr("height") * mm - h).abs() < 0.01, "{w}×{h}: {}", &p.svg[..120]);
+    }
+}
+
+/// Inspeção visual (ignorado): grava os SVGs do canvas dos barcodes do rótulo em `$NOVA_DUMP_DIR`.
+#[tokio::test]
+#[ignore]
+async fn dump_label_canvas_svgs() {
+    let Some(dir) = std::env::var_os("NOVA_DUMP_DIR") else { return };
+    let dir = PathBuf::from(dir);
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let (render, docs) = in_process(&examples, &tmp("home"));
+    let (def, _) = docs.open(&examples.join("rotulo_bob_540.nrep")).unwrap();
+    let mut html = String::from("<html><body style='background:#fff;font:12px sans-serif'>");
+    for el in def.bands[0].elements.iter().filter(|e| matches!(e.kind, nova_domain::report::ElementKind::Barcode(_))) {
+        let p = render.barcode_preview(el.clone(), Some("0123456789".into())).await.unwrap();
+        let file = format!("{}.svg", el.id);
+        std::fs::write(dir.join(&file), &p.svg).unwrap();
+        html.push_str(&format!(
+            "<p>{} ({} × {} mm)</p><img src='{file}' style='width:{}mm;height:{}mm;outline:1px dashed #aaa'>",
+            el.id, el.width, el.height, el.width, el.height
+        ));
+    }
+    std::fs::write(dir.join("index.html"), html + "</body></html>").unwrap();
+}

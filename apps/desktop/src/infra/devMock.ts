@@ -3,8 +3,9 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import demo from '../../../../examples/vendas_por_regiao.nrep?raw';
 import cascata from '../../../../examples/vendas_cascata.nrep?raw';
+import zintManifest from '../../../../crates/nova-extensions/builtin/nova.barcode-zint/extension.json?raw';
 import { blankReport } from '../domain/factory';
-import type { ReportDefinition } from '../domain/types';
+import type { ReportDefinition, SymbologyDescriptor } from '../domain/types';
 
 export const demoReport = JSON.parse(demo) as ReportDefinition;
 // recursos que o exemplo em disco não tem: imagens e um conjunto de dados por stored procedure
@@ -19,6 +20,12 @@ demoReport.dataSources.push({
   queries: [{ name: 'NovosPedidos', sql: '', kind: 'storedProcedure', procedure: 'dbo.get_new_orders', procedureParams: [{ name: '@inicio', value: ':data_inicio' }, { name: '@status', value: '', passNull: true }] }],
 });
 export const cascadeReport = JSON.parse(cascata) as ReportDefinition;
+
+// catálogo real da extensão embutida (mesmo manifesto que o Rust embute no binário)
+type ManifestSymbology = Omit<SymbologyDescriptor, 'extension' | 'experimental' | 'sample'> & { engineSymbology?: string; samples?: string };
+const ZINT_SYMBOLOGIES: SymbologyDescriptor[] = (JSON.parse(zintManifest) as { contributes: { symbologies: ManifestSymbology[] } }).contributes.symbologies.map(
+  ({ engineSymbology: _e, samples, ...s }) => ({ extension: 'nova.barcode-zint', experimental: false, ...s, sample: samples }),
+);
 
 // dados mínimos do vendas.db para simular a cascata Região → Cliente
 const REGIOES = [{ value: 4, label: 'Centro-Oeste' }, { value: 3, label: 'Nordeste' }, { value: 1, label: 'Sudeste' }, { value: 2, label: 'Sul' }];
@@ -59,6 +66,13 @@ export function installDevMock() {
         return {
           extensions: [
             {
+              id: 'nova.barcode-zint', displayName: 'Barcodes (Zint)', version: '1.0.0', publisher: 'nova',
+              license: 'BSD-3-Clause AND MIT', kind: 'wasm-encoder', origin: 'builtin', location: '(embutida)',
+              state: 'active', diagnostics: [], fonts: [], integrity: 'sha256-mock',
+              description: 'Zint 2.16.0 compilado para WASM (mock do navegador).',
+              symbologies: ZINT_SYMBOLOGIES,
+            },
+            {
               id: 'nova.test-binary', displayName: 'Codificador de teste (binário)', version: '1.0.0', publisher: 'nova',
               license: 'MIT', kind: 'wasm-encoder', origin: 'project', location: './extensions/nova.test-binary-1.0.0',
               state: 'active', diagnostics: [], fonts: [],
@@ -66,8 +80,28 @@ export function installDevMock() {
             },
           ],
           warnings: [],
-          searchDirs: ['./extensions (projeto)', '(embutidas)'],
+          searchDirs: ['./extensions (projeto)', '~/NovaReport/extensions (usuário)', '(embutidas)'],
         };
+      case 'render_barcode_preview': {
+        // desenho simulado: barras pseudoaleatórias a partir do valor (o app real usa o Zint)
+        const { element, sample } = args as { element: { width: number; height: number; value: string; valueKind?: string; symbology: { id: string }; hrt?: { show?: boolean } } ; sample?: string };
+        const value = element.valueKind === 'expression' ? sample ?? '0123' : element.value;
+        if (!value) return { svg: '', warnings: ['TOO_LONG: valor vazio'], valid: false, sample: false };
+        const w = element.width, h = element.height;
+        const square = !(ZINT_SYMBOLOGIES.find((x) => x.id === element.symbology.id)?.category === 'linear' || element.symbology.id === 'binary');
+        let body = '';
+        if (square) {
+          const n = 21, s = Math.min(w, h) / n;
+          for (let i = 0; i < n * n; i++) if ((value.charCodeAt(i % value.length) * (i + 7)) % 3 === 0) body += `<rect x="${(i % n) * s}" y="${Math.floor(i / n) * s}" width="${s}" height="${s}"/>`;
+        } else {
+          const hrt = element.hrt?.show !== false;
+          const bh = hrt ? h - 3 : h;
+          let x = 0;
+          for (let i = 0; x < w - 1; i++) { const bw = 0.33 * (1 + (value.charCodeAt(i % value.length) + i) % 3); if (i % 2 === 0) body += `<rect x="${x}" y="0" width="${bw}" height="${bh}"/>`; x += bw; }
+          if (hrt) body += `<text x="${w / 2}" y="${h - 0.4}" font-size="2.6" text-anchor="middle" font-family="monospace">${value}</text>`;
+        }
+        return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>`, warnings: [], valid: true, sample: element.valueKind === 'expression' };
+      }
       case 'validate_extension':
         return { valid: false, extension: { id: 'mock', displayName: 'mock', version: '', publisher: '', license: '', kind: '', origin: 'explicit', location: '', state: 'error', diagnostics: [{ severity: 'error', message: 'validação indisponível no modo navegador' }], symbologies: [], fonts: [] } };
       case 'list_connections':

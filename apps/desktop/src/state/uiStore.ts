@@ -65,6 +65,8 @@ interface UiState {
   connections: ConnectionProfile[];
   issues: ValidationIssue[];
   showIssues: boolean;
+  /** Painel de Extensões aberto. */
+  showExtensions: boolean;
   toast?: { text: string; kind: 'info' | 'error' | 'success'; at: number };
   set: (patch: Partial<UiState>) => void;
   select: (ids: string[], bandId?: string) => void;
@@ -91,6 +93,7 @@ export const useUi = create<UiState>((set, get) => ({
   connections: [],
   issues: [],
   showIssues: false,
+  showExtensions: false,
   set: (patch) => set(patch),
   select: (ids, bandId) => set({ selectedIds: ids, selectedBandId: bandId }),
   toggle: (id) => {

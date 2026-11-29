@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../../i18n';
 import { api } from '../../infra/api';
 import { Modal } from '../../components/ui';
 import { useReport } from '../../state/reportStore';
@@ -18,7 +19,7 @@ export function ExpressionField({ value, onCommit, placeholder }: { value?: stri
   return (
     <span className="expr-field">
       <input className="mono" value={value ?? ''} placeholder={placeholder} readOnly onClick={() => setOpen(true)} />
-      <button className="icon-btn" title="Editar expressão" onClick={() => setOpen(true)}>ƒx</button>
+      <button className="icon-btn" title={t('expr.edit')} onClick={() => setOpen(true)}>ƒx</button>
       {open && <ExpressionEditor initial={value ?? ''} onClose={() => setOpen(false)} onSave={(v) => { onCommit(v.trim() || undefined); setOpen(false); }} />}
     </span>
   );
@@ -35,7 +36,7 @@ export function ExpressionEditor({ initial, onSave, onClose }: { initial: string
   const validate = async () => {
     try {
       await api.checkExpression(text);
-      setStatus({ ok: true, msg: 'Sintaxe válida' });
+      setStatus({ ok: true, msg: t('expr.valid') });
       return true;
     } catch (e) {
       setStatus({ ok: false, msg: (e as Error).message });
@@ -45,15 +46,15 @@ export function ExpressionEditor({ initial, onSave, onClose }: { initial: string
 
   return (
     <Modal
-      title="Editor de expressão"
+      title={t('expr.title')}
       wide
       onClose={onClose}
       footer={
         <>
           {status && <span className={status.ok ? 'ok' : 'err'}>{status.msg}</span>}
           <span className="spacer" />
-          <button onClick={validate}>Validar</button>
-          <button className="primary" onClick={async () => (text.trim() === '' || (await validate())) && onSave(text)}>Aplicar</button>
+          <button onClick={validate}>{t('expr.validate')}</button>
+          <button className="primary" onClick={async () => (text.trim() === '' || (await validate())) && onSave(text)}>{t('expr.apply')}</button>
         </>
       }
     >
@@ -61,19 +62,19 @@ export function ExpressionEditor({ initial, onSave, onClose }: { initial: string
         <textarea className="mono" value={text} onChange={(e) => setText(e.target.value)} rows={6} autoFocus spellCheck={false} />
         <div className="expr-lists">
           <div>
-            <h4>Campos</h4>
-            {allFields.length === 0 && <p className="muted small">Carregue os campos de um conjunto de dados em Dados do Relatório.</p>}
+            <h4>{t('expr.fields')}</h4>
+            {allFields.length === 0 && <p className="muted small">{t('expr.noFields')}</p>}
             {allFields.map((f) => <button key={f} className="chip" onClick={() => insert(`Fields.${f}`)}>{f}</button>)}
           </div>
           <div>
-            <h4>Parâmetros</h4>
+            <h4>{t('expr.parameters')}</h4>
             {report.parameters.map((p) => <button key={p.name} className="chip" onClick={() => insert(`Params.${p.name}`)}>{p.name}</button>)}
             {report.parameters.filter((p) => p.availableValues?.labelField).map((p) => (
-              <button key={`${p.name}-label`} className="chip" title="Rótulo dos valores escolhidos" onClick={() => insert(`ParamLabels.${p.name}`)}>{p.name} (rótulo)</button>
+              <button key={`${p.name}-label`} className="chip" title={t('expr.paramLabelTip')} onClick={() => insert(`ParamLabels.${p.name}`)}>{t('expr.paramLabel', { name: p.name })}</button>
             ))}
           </div>
           <div>
-            <h4>Funções</h4>
+            <h4>{t('expr.functions')}</h4>
             {FUNCTIONS.map((f) => <button key={f} className="chip mono" onClick={() => insert(f)}>{f}</button>)}
           </div>
         </div>

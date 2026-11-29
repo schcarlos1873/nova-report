@@ -1,6 +1,7 @@
 // Seletor de valores de parâmetro com lista (simples ou múltiplo), com busca e estados de cascata.
 import { useEffect, useRef, useState } from 'react';
 import type { ParameterDef, ParameterOption } from '../../domain/types';
+import { t } from '../../i18n';
 
 export interface ListState {
   status: 'loading' | 'ready' | 'waiting' | 'error';
@@ -40,12 +41,12 @@ export function ParamPicker({ p, value, list, onChange }: {
   const waiting = list?.status === 'waiting';
   const disabled = !list || waiting || list.status === 'loading';
   let summary: string;
-  if (!list || list.status === 'loading') summary = 'Carregando…';
-  else if (waiting) summary = `Selecione ${list.waitingFor?.join(', ')} primeiro`;
-  else if (list.status === 'error') summary = 'Erro ao carregar';
-  else if (!selected.length) summary = p.multiValue ? 'Nenhum selecionado' : '(selecione)';
+  if (!list || list.status === 'loading') summary = t('pp.loading');
+  else if (waiting) summary = t('pp.selectFirst', { names: list.waitingFor?.join(', ') ?? '' });
+  else if (list.status === 'error') summary = t('pp.loadError');
+  else if (!selected.length) summary = p.multiValue ? t('pp.noneSelected') : t('pp.select');
   else if (selected.length === 1) summary = options.find((o) => same(o.value, selected[0]))?.label ?? String(selected[0]);
-  else if (selected.length === options.length) summary = `Todos (${selected.length})`;
+  else if (selected.length === options.length) summary = t('pp.all', { n: selected.length });
   else summary = `${selected.length} selecionados`;
 
   const q = filter.trim().toLowerCase();
@@ -77,21 +78,21 @@ export function ParamPicker({ p, value, list, onChange }: {
       {open && (
         <div className="picker-pop">
           {options.length > 8 && (
-            <input autoFocus className="picker-search" placeholder="Buscar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <input autoFocus className="picker-search" placeholder={t('pp.search')} value={filter} onChange={(e) => setFilter(e.target.value)} />
           )}
           {p.multiValue && (
             <div className="picker-actions">
               <button type="button" className="link" onClick={() => onChange(Array.from(new Set([...selected, ...visible.map((o) => o.value)].map((v) => JSON.stringify(v)))).map((s) => JSON.parse(s)))}>
                 Selecionar {q ? 'filtrados' : 'tudo'}
               </button>
-              <button type="button" className="link" onClick={() => onChange([])}>Limpar</button>
+              <button type="button" className="link" onClick={() => onChange([])}>{t('pp.clear')}</button>
             </div>
           )}
           <ul role="listbox" aria-multiselectable={!!p.multiValue}>
             {!p.required && !p.multiValue && (
               <li role="option" tabIndex={0} aria-selected={!selected.length} className={!selected.length ? 'sel' : ''}
                 onClick={() => pick(null)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick(null))}>
-                <span className="muted">(nenhum)</span>
+                <span className="muted">{t('pp.none')}</span>
               </li>
             )}
             {visible.map((o) => (
@@ -101,7 +102,7 @@ export function ParamPicker({ p, value, list, onChange }: {
                 <span>{o.label}</span>
               </li>
             ))}
-            {!visible.length && <li className="muted">Nenhum valor</li>}
+            {!visible.length && <li className="muted">{t('pp.noValues')}</li>}
           </ul>
           {list?.truncated && <p className="muted small picker-note">Mostrando os primeiros {options.length} valores.</p>}
         </div>

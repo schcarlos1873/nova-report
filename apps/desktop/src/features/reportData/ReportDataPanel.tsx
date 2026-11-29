@@ -13,6 +13,7 @@ import { GroupDialog } from './dialogs/GroupDialog';
 import { ImageDialog } from './dialogs/ImageDialog';
 import { ParameterDialog } from './dialogs/ParameterDialog';
 
+import { t, useI18n } from '../../i18n';
 /** Barra lateral esquerda: árvore com campos internos, parâmetros, imagens, fontes, conjuntos de dados e grupos. */
 export function ReportDataPanel() {
   const report = useReport((s) => s.report);
@@ -23,7 +24,7 @@ export function ReportDataPanel() {
   const loadFields = async (name: string) => {
     try {
       const res = await cmd.refreshQueryFields(name);
-      notify(`${res.columns.length} campos em ${name}`, 'success');
+      notify(t('tree.fieldsLoaded', { n: res.columns.length, name }), 'success');
     } catch (e) {
       notify(`${name}: ${(e as Error).message}`, 'error');
     }
@@ -58,7 +59,8 @@ export function ReportDataPanel() {
   };
 
   // `actions` só usa funções estáveis; a árvore muda com o relatório e os campos
-  const nodes = useMemo(() => buildTree(report, fields, actions), [report, fields]);
+  const locale = useI18n((s) => s.locale);
+  const nodes = useMemo(() => buildTree(report, fields, actions), [report, fields, locale]);
 
   const onToggle = (id: string, isOpen: boolean) => {
     set({ treeExpanded: { ...useUi.getState().treeExpanded, [id]: isOpen } });
@@ -70,18 +72,18 @@ export function ReportDataPanel() {
   return (
     <div className="report-data">
       <header className="left-header">
-        <strong>Dados do Relatório</strong>
-        <button className="icon-btn" title="Ocultar painel (Exibir › Dados do Relatório mostra novamente)" aria-label="Ocultar painel" onClick={() => set({ showLeft: false })}>
+        <strong>{t('tree.title')}</strong>
+        <button className="icon-btn" title={t('tree.hideTip')} aria-label={t('tree.hide')} onClick={() => set({ showLeft: false })}>
           ×
         </button>
       </header>
       <div className="panel-scroll">
-        <TreeView nodes={nodes} expanded={treeExpanded} onToggle={onToggle} label="Dados do Relatório" />
-        <p className="muted small tree-hint">Clique com o botão direito para adicionar, editar ou remover. Arraste itens para o relatório.</p>
+        <TreeView nodes={nodes} expanded={treeExpanded} onToggle={onToggle} label={t('tree.title')} />
+        <p className="muted small tree-hint">{t('tree.hint')}</p>
       </div>
 
       {preview && (
-        <Modal title={`${preview.name} · ${preview.data.rows.length} linha(s) em ${preview.data.elapsedMs} ms`} wide onClose={() => setPreview(undefined)}>
+        <Modal title={t('tree.previewTitle', { name: preview.name, n: preview.data.rows.length, ms: preview.data.elapsedMs })} wide onClose={() => setPreview(undefined)}>
           <DataGrid columns={preview.data.columns} rows={preview.data.rows} />
         </Modal>
       )}

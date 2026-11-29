@@ -198,6 +198,15 @@ pub struct SymbologyDescriptor {
     pub supports_hrt: bool,
     #[serde(default)]
     pub experimental: bool,
+    /// JSON Schema das opções (gera o formulário de propriedades no designer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_schema: Option<serde_json::Value>,
+    /// Valores padrão das opções declarados pela extensão.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub defaults: serde_json::Map<String, serde_json::Value>,
+    /// Valor de amostra válido (canvas do designer e testes), declarado pela extensão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<String>,
 }
 
 #[cfg(test)]

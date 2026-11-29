@@ -75,6 +75,10 @@ pub struct ReportMeta {
     pub orientation: Orientation,
     #[serde(default)]
     pub margins: Margins,
+    /// Idioma de formatação de números, moedas e datas (`pt-BR`, `en-US`, `es-ES`).
+    /// Ausente = pt-BR. Independe do idioma da interface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -139,6 +143,7 @@ impl ReportDefinition {
                 custom_size: None,
                 orientation: Orientation::Portrait,
                 margins: Margins::default(),
+                locale: None,
             },
             data_sources: vec![],
             parameters: vec![],

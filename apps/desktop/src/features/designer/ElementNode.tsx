@@ -3,6 +3,8 @@ import { Group, Image as KImage, Line, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
 import type { MatrixValue, ReportElement } from '../../domain/types';
 import { PT_TO_MM, mmToPx } from '../../domain/geometry';
+import { useBarcodePreview, useSvgImage } from '../../state/barcodes';
+import { t, useI18n } from '../../i18n';
 
 interface Props {
   el: ReportElement;
@@ -36,6 +38,7 @@ function fontStyle(el: ReportElement) {
 
 /** Renderização WYSIWYG de um elemento: 1 mm na tela = 1 mm no PDF (no zoom 100%). */
 function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDragMove, onDragEnd, onTransformEnd, onDblClick }: Props) {
+  useI18n((s) => s.locale); // memo: assina o idioma para atualizar os textos
   const w = mmToPx(el.width, zoom);
   const h = mmToPx(el.height, zoom);
   const s = el.style;
@@ -95,22 +98,9 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
           dash={s.borderWidth > 0 ? undefined : [3, 3]} />
       );
       break;
-    case 'barcode': {
-      // Fase 5: espaço reservado com a simbologia e o valor. O símbolo real no canvas
-      // (comando `encode_barcode_svg`) chega na fase 6.
-      const bars = Math.max(Math.floor(w / 4), 4);
-      body = (
-        <>
-          <Rect width={w} height={h} fill={el.background ?? '#FFFFFF'} stroke="#94A3B8" strokeWidth={1} dash={[3, 3]} />
-          {Array.from({ length: bars }, (_, i) => (
-            <Rect key={i} x={(i * w) / bars} y={2} width={i % 3 === 0 ? 2 : 1} height={Math.max(h - 14, 2)} fill="#334155" />
-          ))}
-          <Text x={2} y={Math.max(h - 11, 0)} width={Math.max(w - 4, 1)} fontSize={9} fill="#1D4ED8" ellipsis wrap="none"
-            text={`${el.symbology.id}: ${el.valueKind === 'expression' ? `{${el.value}}` : el.value}`} />
-        </>
-      );
+    case 'barcode':
+      body = <BarcodeBody el={el} w={w} h={h} selected={selected} />;
       break;
-    }
     case 'table': {
       const rowH = mmToPx(Math.max(s.fontSize * PT_TO_MM * 1.9, 4), zoom);
       let cx = 0;
@@ -138,7 +128,7 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
             cx += cw;
             return node;
           })}
-          <Text y={h - 14} x={4} text={`⟳ ${el.dataSource || 'sem dados'}`} fontSize={10} fill="#64748B" />
+          <Text y={h - 14} x={4} text={`⟳ ${el.dataSource || t('canvas.noData')}`} fontSize={10} fill="#64748B" />
         </>
       );
       break;
@@ -196,7 +186,7 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
         <>
           <Rect width={w} height={h} stroke="#94A3B8" dash={[4, 3]} strokeWidth={1} />
           {cells}
-          <Text y={h - 14} x={4} text={`⊞ ${el.dataSource || 'sem dados'} · grupos dinâmicos`} fontSize={10} fill="#64748B" />
+          <Text y={h - 14} x={4} text={`⊞ ${el.dataSource || t('canvas.noData')} · ${t('canvas.dynamicGroups')}`} fontSize={10} fill="#64748B" />
         </>
       );
       break;
@@ -225,6 +215,31 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
       {body}
       {selected && <Rect width={w} height={h} stroke="#2563EB" strokeWidth={1} dash={[2, 2]} listening={false} />}
     </Group>
+  );
+}
+
+/** Barcode no canvas: SVG da mesma engine do PDF; placeholder enquanto calcula ou se inválido. */
+function BarcodeBody({ el, w, h, selected }: { el: ReportElement; w: number; h: number; selected: boolean }) {
+  const { preview, error, loading } = useBarcodePreview(el);
+  const img = useSvgImage(preview?.svg);
+  const invalid = !!error || (preview && !preview.valid);
+  return (
+    <>
+      {img ? <KImage image={img} width={w} height={h} listening={false} /> : (
+        <>
+          <Rect width={w} height={h} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={1} dash={[3, 3]} />
+          <Text width={w} height={h} align="center" verticalAlign="middle" fontSize={10} fill="#64748B"
+            text={loading ? t('canvas.computing') : error ?? t('canvas.barcode')} listening={false} />
+        </>
+      )}
+      {invalid && !selected && <Rect width={w} height={h} stroke="#DC2626" strokeWidth={1.5} dash={[4, 2]} listening={false} />}
+      {preview?.sample && (
+        <>
+          <Rect x={Math.max(w - 44, 0)} y={-7} width={44} height={13} fill="#FEF3C7" stroke="#F59E0B" strokeWidth={1} cornerRadius={3} listening={false} />
+          <Text x={Math.max(w - 44, 0)} y={-5} width={44} align="center" text={t('canvas.sample')} fontSize={9} fill="#92400E" listening={false} />
+        </>
+      )}
+    </>
   );
 }
 

@@ -189,26 +189,36 @@ impl BarcodeSpec {
 
     /// Regras estruturais, independentes de motor. Mensagens em pt-BR.
     pub fn structural_issues(&self) -> Vec<(bool, String)> {
-        let mut out = Vec::new(); // (é erro?, mensagem)
+        self.structural_issues_coded().into_iter().map(|(e, _, _, m)| (e, m)).collect()
+    }
+
+    /// Como [`BarcodeSpec::structural_issues`], com código e parâmetros para tradução na interface.
+    pub fn structural_issues_coded(&self) -> Vec<(bool, &'static str, Vec<(&'static str, String)>, String)> {
+        let mut out = Vec::new(); // (é erro?, código, parâmetros, mensagem)
         if self.symbology.extension.trim().is_empty() || self.symbology.id.trim().is_empty() {
-            out.push((true, "código de barras sem extensão ou simbologia".into()));
+            out.push((true, "barcodeNoSymbology", vec![], "código de barras sem extensão ou simbologia".into()));
         }
         if self.value.trim().is_empty() {
-            out.push((true, "código de barras sem valor".into()));
+            out.push((true, "barcodeNoValue", vec![], "código de barras sem valor".into()));
         }
         if self.size.mode == SizeMode::Xdim && !(self.size.xdim.is_finite() && self.size.xdim > 0.0) {
-            out.push((true, "módulo (X) deve ser maior que zero".into()));
+            out.push((true, "barcodeXdimPositive", vec![], "módulo (X) deve ser maior que zero".into()));
         }
         if !matches!(self.rotation, 0 | 90 | 180 | 270) {
-            out.push((true, format!("rotação {}° inválida (use 0, 90, 180 ou 270)", self.rotation)));
+            out.push((
+                true,
+                "barcodeInvalidRotation",
+                vec![("rotation", self.rotation.to_string())],
+                format!("rotação {}° inválida (use 0, 90, 180 ou 270)", self.rotation),
+            ));
         }
         if let BarcodeLayout::Circular { inner_radius, outer_radius, .. } = self.layout {
             if !(inner_radius > 0.0 && outer_radius > inner_radius) {
-                out.push((true, "modo circular: o raio externo deve ser maior que o interno, e ambos > 0".into()));
+                out.push((true, "barcodeCircularRadii", vec![], "modo circular: o raio externo deve ser maior que o interno, e ambos > 0".into()));
             }
         }
         if self.render == RenderMode::Font {
-            out.push((false, "modo fonte ainda não disponível: será desenhado em modo vetorial".into()));
+            out.push((false, "barcodeFontMode", vec![], "modo fonte ainda não disponível: será desenhado em modo vetorial".into()));
         }
         out
     }

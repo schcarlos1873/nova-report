@@ -5,22 +5,24 @@ import type { ImageResource, ParameterDef, ReportDefinition } from '../../domain
 import type { FieldInfo } from '../../state/uiStore';
 import { beginDrag, endDrag, isDate, isNumeric, type DropPayload } from '../designer/dnd';
 
+import { t } from '../../i18n';
 /** Campos internos: atalhos somente leitura (não podem ser criados, alterados nem excluídos). */
-export const INTERNAL_FIELDS: { expression: string; hint: string; format?: string }[] = [
-  { expression: 'TODAY()', hint: 'Data atual', format: 'date:%d/%m/%Y' },
-  { expression: 'NOW()', hint: 'Data e hora atuais', format: 'date:%d/%m/%Y %H:%M' },
-  { expression: 'RECORD_NUMBER()', hint: 'Número do registro (reinicia a cada grupo)' },
-  { expression: 'PAGE_NUMBER()', hint: 'Página atual' },
-  { expression: 'TOTAL_PAGES()', hint: 'Total de páginas' },
-  { expression: '"Página " + PAGE_NUMBER() + " de " + TOTAL_PAGES()', hint: 'Página N de M' },
-  { expression: 'Report.Title', hint: 'Título do relatório' },
-  { expression: 'Report.Description', hint: 'Descrição do relatório' },
-  { expression: 'Report.Author', hint: 'Autor do relatório' },
-  { expression: 'Report.FileName', hint: 'Nome do arquivo .nrep' },
-  { expression: 'Report.FilePath', hint: 'Caminho completo do arquivo .nrep' },
-  { expression: 'Report.RecordCount', hint: 'Total de registros do dataset principal' },
-  { expression: 'Report.ExecutionTime', hint: 'Início da geração', format: 'date:%d/%m/%Y %H:%M' },
-  { expression: 'USER_NAME()', hint: 'Usuário do sistema que gerou o relatório' },
+// função (e não constante): os textos são traduzidos no idioma atual a cada montagem da árvore
+export const internalFields = (): { expression: string; hint: string; format?: string }[] => [
+  { expression: 'TODAY()', hint: t('tree.today'), format: 'date:%d/%m/%Y' },
+  { expression: 'NOW()', hint: t('tree.now'), format: 'date:%d/%m/%Y %H:%M' },
+  { expression: 'RECORD_NUMBER()', hint: t('tree.recordNumber') },
+  { expression: 'PAGE_NUMBER()', hint: t('tree.pageNumber') },
+  { expression: 'TOTAL_PAGES()', hint: t('tree.totalPages') },
+  { expression: '"Página " + PAGE_NUMBER() + " de " + TOTAL_PAGES()', hint: t('tree.pageOf') },
+  { expression: 'Report.Title', hint: t('tree.reportTitle') },
+  { expression: 'Report.Description', hint: t('tree.reportDescription') },
+  { expression: 'Report.Author', hint: t('tree.reportAuthor') },
+  { expression: 'Report.FileName', hint: t('tree.fileName') },
+  { expression: 'Report.FilePath', hint: t('tree.filePath') },
+  { expression: 'Report.RecordCount', hint: t('tree.recordCount') },
+  { expression: 'Report.ExecutionTime', hint: t('tree.executionTime'), format: 'date:%d/%m/%Y %H:%M' },
+  { expression: 'USER_NAME()', hint: t('tree.userName') },
 ];
 
 /** Ações que a árvore dispara; implementadas pelo painel (diálogos e comandos). */
@@ -65,7 +67,7 @@ const PARAM_FORMAT: Partial<Record<ParameterDef['type'], string>> = {
 export function imageLabel(img: ImageResource) {
   const ext = img.mimeType?.split('/')[1]?.replace('svg+xml', 'svg').replace('jpeg', 'jpg')
     ?? (img.kind === 'file' || img.kind === 'url' ? img.value?.split(/[?#]/)[0].match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase() : undefined);
-  const kind = { file: 'local', url: 'url', embedded: 'embutida', database: 'banco' }[img.kind];
+  const kind = t(({ file: 'tree.kindLocal', url: 'tree.kindUrl', embedded: 'tree.kindEmbedded', database: 'tree.kindDatabase' } as const)[img.kind]);
   return ext ? `${ext} · ${kind}` : kind;
 }
 
@@ -77,13 +79,13 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
 
   const internal: TreeNode = {
     id: 'internal',
-    label: 'Campos Internos',
+    label: t('tree.internal'),
     icon: '⚙',
     defaultOpen: false,
-    children: INTERNAL_FIELDS.map((f) => ({
+    children: internalFields().map((f) => ({
       id: `internal:${f.expression}`,
       label: <span className="mono">{f.expression}</span>,
-      title: `${f.hint} — arraste para o relatório`,
+      title: t('tree.dragHint', { hint: f.hint }),
       icon: 'ƒ',
       ...drag({ expression: f.expression, format: f.format, label: f.expression }),
     })),
@@ -91,21 +93,21 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
 
   const params: TreeNode = {
     id: 'params',
-    label: 'Parâmetros',
+    label: t('tree.parameters'),
     icon: '⌥',
-    menu: [{ label: 'Adicionar Parâmetro', icon: '+', onSelect: a.addParameter }],
+    menu: [{ label: t('tree.addParameter'), icon: '+', onSelect: a.addParameter }],
     onActivate: a.addParameter,
     children: report.parameters.map((p) => ({
       id: `param:${p.name}`,
       label: <span className="mono">{p.name}</span>,
-      title: `${p.label || p.name} — arraste para exibir o valor no relatório`,
+      title: t('tree.paramDragHint', { name: p.label || p.name }),
       icon: '◇',
       detail: p.multiValue ? `${p.type}[]` : p.type,
       onActivate: () => a.editParameter(p.name),
       onDelete: () => a.removeParameter(p.name),
       menu: [
-        { label: 'Propriedades do Parâmetro', icon: '✎', onSelect: () => a.editParameter(p.name), shortcut: '↵' },
-        { label: 'Remover', icon: '✕', danger: true, separator: true, onSelect: () => a.removeParameter(p.name), shortcut: 'Del' },
+        { label: t('tree.parameterProps'), icon: '✎', onSelect: () => a.editParameter(p.name), shortcut: '↵' },
+        { label: t('tree.remove'), icon: '✕', danger: true, separator: true, onSelect: () => a.removeParameter(p.name), shortcut: 'Del' },
       ],
       ...drag({ expression: paramExpression(p), format: p.multiValue ? undefined : PARAM_FORMAT[p.type], label: `Params.${p.name}` }),
     })),
@@ -113,21 +115,21 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
 
   const imgs: TreeNode = {
     id: 'images',
-    label: 'Imagens',
+    label: t('tree.images'),
     icon: '🖼',
-    menu: [{ label: 'Adicionar Imagem', icon: '+', onSelect: a.addImage }],
+    menu: [{ label: t('tree.addImage'), icon: '+', onSelect: a.addImage }],
     onActivate: a.addImage,
     children: images.map((img) => ({
       id: `image:${img.name}`,
       label: img.name,
-      title: 'Arraste para o relatório',
+      title: t('tree.dragToReport'),
       icon: '▣',
       detail: imageLabel(img),
       onActivate: () => a.editImage(img.name),
       onDelete: () => a.removeImage(img.name),
       menu: [
-        { label: 'Propriedades da Imagem', icon: '✎', onSelect: () => a.editImage(img.name), shortcut: '↵' },
-        { label: 'Remover', icon: '✕', danger: true, separator: true, onSelect: () => a.removeImage(img.name), shortcut: 'Del' },
+        { label: t('tree.imageProps'), icon: '✎', onSelect: () => a.editImage(img.name), shortcut: '↵' },
+        { label: t('tree.remove'), icon: '✕', danger: true, separator: true, onSelect: () => a.removeImage(img.name), shortcut: 'Del' },
       ],
       ...drag({ imageRef: img.name, label: img.name }),
     })),
@@ -135,11 +137,11 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
 
   const sources: TreeNode = {
     id: 'sources',
-    label: 'Fonte de Dados',
+    label: t('tree.dataSources'),
     icon: '🗄',
     menu: [
-      { label: 'Adicionar Fonte de Dados', icon: '+', onSelect: a.addDataSource },
-      { label: 'Gerenciar Conexões…', icon: '🔌', separator: true, onSelect: a.openConnections },
+      { label: t('tree.addDataSource'), icon: '+', onSelect: a.addDataSource },
+      { label: t('tree.manageConnections'), icon: '🔌', separator: true, onSelect: a.openConnections },
     ],
     onActivate: a.addDataSource,
     children: report.dataSources.map((ds) => ({
@@ -147,24 +149,24 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
       label: <span className="mono">{ds.id}</span>,
       icon: '⛁',
       detail: ds.connectionRef ?? ds.provider,
-      title: `${ds.provider}${ds.connectionRef ? ` · conexão ${ds.connectionRef}` : ''}`,
+      title: `${ds.provider}${ds.connectionRef ? t('tree.connection', { name: ds.connectionRef }) : ''}`,
       onActivate: () => a.editDataSource(ds.id),
       onDelete: () => a.removeDataSource(ds.id),
       menu: [
-        { label: 'Propriedades da Fonte', icon: '✎', onSelect: () => a.editDataSource(ds.id), shortcut: '↵' },
-        { label: 'Adicionar Conjunto de Dados', icon: '+', onSelect: () => a.addDataset(ds.id) },
-        { label: 'Remover', icon: '✕', danger: true, separator: true, onSelect: () => a.removeDataSource(ds.id), shortcut: 'Del' },
+        { label: t('tree.sourceProps'), icon: '✎', onSelect: () => a.editDataSource(ds.id), shortcut: '↵' },
+        { label: t('tree.addDataset'), icon: '+', onSelect: () => a.addDataset(ds.id) },
+        { label: t('tree.remove'), icon: '✕', danger: true, separator: true, onSelect: () => a.removeDataSource(ds.id), shortcut: 'Del' },
       ],
     })),
   };
 
   const datasets: TreeNode = {
     id: 'datasets',
-    label: 'Conjunto de Dados',
+    label: t('tree.datasets'),
     icon: '☷',
     menu: [
-      { label: 'Adicionar Conjunto de Dados', icon: '+', onSelect: () => a.addDataset(), disabled: !report.dataSources.length },
-      { label: 'Atualizar todos os campos', icon: '⟳', separator: true, onSelect: () => a.refreshFields(), disabled: !hasQueries },
+      { label: t('tree.addDataset'), icon: '+', onSelect: () => a.addDataset(), disabled: !report.dataSources.length },
+      { label: t('tree.refreshAll'), icon: '⟳', separator: true, onSelect: () => a.refreshFields(), disabled: !hasQueries },
     ],
     onActivate: report.dataSources.length ? () => a.addDataset() : undefined,
     children: report.dataSources.flatMap((ds) =>
@@ -176,15 +178,15 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
           label: q.name,
           icon: proc ? 'ƒ' : '▦',
           detail: proc ? 'procedure' : ds.id,
-          title: proc ? `Stored procedure ${q.procedure ?? ''} em ${ds.id}` : `SQL em ${ds.id}`,
+          title: proc ? t('tree.procIn', { proc: q.procedure ?? '', ds: ds.id }) : t('tree.sqlIn', { ds: ds.id }),
           defaultOpen: q.name === detailQuery,
           onActivate: () => a.editDataset(q.name),
           onDelete: () => a.removeDataset(q.name),
           menu: [
-            { label: 'Propriedades do Conjunto de Dados', icon: '✎', onSelect: () => a.editDataset(q.name), shortcut: '↵' },
-            { label: 'Executar', icon: '▶', onSelect: () => a.runDataset(q.name) },
-            { label: 'Atualizar campos', icon: '⟳', onSelect: () => a.refreshFields(q.name) },
-            { label: 'Remover', icon: '✕', danger: true, separator: true, onSelect: () => a.removeDataset(q.name), shortcut: 'Del' },
+            { label: t('tree.datasetProps'), icon: '✎', onSelect: () => a.editDataset(q.name), shortcut: '↵' },
+            { label: t('tree.run'), icon: '▶', onSelect: () => a.runDataset(q.name) },
+            { label: t('tree.refreshFields'), icon: '⟳', onSelect: () => a.refreshFields(q.name) },
+            { label: t('tree.remove'), icon: '✕', danger: true, separator: true, onSelect: () => a.removeDataset(q.name), shortcut: 'Del' },
           ] satisfies MenuItem[],
           children: known
             ? known.map((f) => ({
@@ -192,16 +194,16 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
                 label: f.name,
                 icon: <span className="field-type">{typeGlyph(f.dataType)}</span>,
                 detail: f.dataType,
-                title: `${f.dataType} — arraste para uma banda ou tabela (⌥ ao soltar: valor + rótulo)`,
+                title: t('tree.fieldDragHint', { type: f.dataType }),
                 ...drag({ field: f.name, query: q.name, dataType: f.dataType }),
               }))
             : [
                 {
                   id: `q:${q.name}:pending`,
-                  label: 'Carregar campos…',
+                  label: t('tree.loadFields'),
                   icon: '⟳',
                   muted: true,
-                  title: 'Executa a query (1 linha) para listar os campos',
+                  title: t('tree.loadFieldsTip'),
                   onActivate: () => a.refreshFields(q.name),
                 },
               ],
@@ -212,10 +214,10 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
 
   const grp: TreeNode = {
     id: 'groups',
-    label: 'Grupos',
+    label: t('tree.groups'),
     icon: '⧉',
     defaultOpen: groups.length > 0,
-    menu: [{ label: 'Adicionar Grupo', icon: '+', onSelect: a.addGroup }],
+    menu: [{ label: t('tree.addGroup'), icon: '+', onSelect: a.addGroup }],
     onActivate: a.addGroup,
     children: groups.map((g, i) => ({
       id: `group:${g.name}`,
@@ -225,9 +227,9 @@ export function buildTree(report: ReportDefinition, fields: Record<string, Field
       onActivate: () => a.editGroup(g.name),
       onDelete: () => a.removeGroup(g.name),
       menu: [
-        { label: 'Propriedades do Grupo', icon: '✎', onSelect: () => a.editGroup(g.name), shortcut: '↵' },
-        { label: 'Subir (mais externo)', icon: '↑', disabled: i === 0, onSelect: () => a.moveGroupUp(g.name) },
-        { label: 'Remover', icon: '✕', danger: true, separator: true, onSelect: () => a.removeGroup(g.name), shortcut: 'Del' },
+        { label: t('tree.groupProps'), icon: '✎', onSelect: () => a.editGroup(g.name), shortcut: '↵' },
+        { label: t('tree.moveUp'), icon: '↑', disabled: i === 0, onSelect: () => a.moveGroupUp(g.name) },
+        { label: t('tree.remove'), icon: '✕', danger: true, separator: true, onSelect: () => a.removeGroup(g.name), shortcut: 'Del' },
       ],
     })),
   };

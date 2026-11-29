@@ -1,13 +1,15 @@
 // Comandos do editor: fonte única de comportamento para Ribbon, atalhos de teclado e painéis.
 // Cada comando que altera o documento gera exatamente um passo de desfazer.
 import type { Draft } from 'immer';
-import { IMAGE_REF_PREFIX, type BandType, type DataSourceDef, type ElementType, type GroupDef, type ImageResource, type ParameterDef, type QueryDef, type ReportDefinition, type ReportElement, type Style } from '../domain/types';
+import { IMAGE_REF_PREFIX, type BandType, type DataSourceDef, type ElementType, type GroupDef, type ImageResource, type ParameterDef, type QueryDef, type ReportDefinition, type ReportElement, type Style, type SymbologyDescriptor } from '../domain/types';
 import { cloneElements, createBand, createElement, uniqueId } from '../domain/factory';
 import { printableWidth, sortBands } from '../domain/geometry';
 import { api } from '../infra/api';
 import { dialogs } from '../infra/dialogs';
 import { draftElement, findElement, useReport } from './reportStore';
 import { useUi, ZOOM_MAX, ZOOM_MIN, type DataDialog } from './uiStore';
+import { barcodeDefaults } from './barcodes';
+import { t } from '../i18n';
 
 // ---- seleção
 
@@ -172,7 +174,12 @@ export function targetBand(r: ReportDefinition) {
   );
 }
 
-export function insertElement(type: ElementType) {
+/** Insere um código de barras da simbologia na banda alvo, já selecionado. */
+export function insertBarcode(sym: Pick<SymbologyDescriptor, 'extension' | 'id' | 'category' | 'supportsHrt'>) {
+  insertElement('barcode', barcodeDefaults(sym));
+}
+
+export function insertElement(type: ElementType, extra: Partial<ReportElement> = {}) {
   const r = useReport.getState().report;
   const band = targetBand(r);
   if (!band) return;
@@ -183,8 +190,14 @@ export function insertElement(type: ElementType) {
     x += 2;
     y = Math.min(y + 2, Math.max(0, band.height - 4));
   }
-  const el = createElement(r, type, Math.min(x, printableWidth(r) - 10), y);
-  useReport.getState().update((d) => void d.bands.find((b) => b.id === band.id)?.elements.push(el));
+  const el = createElement(r, type, Math.min(x, printableWidth(r) - 10), y, extra);
+  useReport.getState().update((d) => {
+    const b = d.bands.find((x) => x.id === band.id);
+    if (!b) return;
+    b.elements.push(el);
+    // barcodes têm altura mínima útil: a banda cresce para caber o símbolo inteiro
+    if (type === 'barcode' && el.y + el.height > b.height) b.height = Math.ceil(el.y + el.height + 1);
+  });
   useUi.getState().select([el.id], band.id);
 }
 
@@ -210,11 +223,11 @@ export const ZEBRA_ID_PREFIX = 'zebra';
 export function zebraDetail(color = '#F1F5F9') {
   const r = useReport.getState().report;
   const band = sortBands(r).find((b) => b.type === 'detail');
-  if (!band) return useUi.getState().notify('O relatório não tem banda de detalhe', 'error');
+  if (!band) return useUi.getState().notify(t('cmd.noDetail'), 'error');
   const existing = band.elements.find((e) => e.id.startsWith(`${ZEBRA_ID_PREFIX}_`));
   if (existing) {
     useUi.getState().select([existing.id], band.id);
-    return useUi.getState().notify('O detalhe já está zebrado — ajuste a cor nas propriedades do retângulo');
+    return useUi.getState().notify(t('cmd.alreadyZebra'));
   }
   const el = createElement(r, 'rectangle', 0, 0, {
     id: uniqueId(r, ZEBRA_ID_PREFIX),
@@ -286,8 +299,8 @@ export function saveDataSource(original: string | undefined, ds: Omit<DataSource
 export async function removeDataSource(id: string) {
   const ds = useReport.getState().report.dataSources.find((x) => x.id === id);
   if (!ds) return;
-  const extra = ds.queries.length ? ` e seus ${ds.queries.length} conjunto(s) de dados` : '';
-  if (!(await dialogs.confirm(`Remover a fonte "${id}"${extra}?`))) return;
+  const extra = ds.queries.length ? t('cmd.sourceDatasets', { n: ds.queries.length }) : '';
+  if (!(await dialogs.confirm(t('cmd.confirmRemoveSource', { id, extra })))) return;
   useReport.getState().update((d) => void (d.dataSources = d.dataSources.filter((x) => x.id !== id)));
 }
 
@@ -330,7 +343,7 @@ export function saveDataset(original: string | undefined, dataSourceId: string, 
 }
 
 export async function removeQuery(name: string) {
-  if (!(await dialogs.confirm(`Remover o conjunto de dados "${name}"?`))) return;
+  if (!(await dialogs.confirm(t('cmd.confirmRemoveDataset', { name })))) return;
   useReport.getState().update((d) => {
     for (const ds of d.dataSources) ds.queries = ds.queries.filter((q) => q.name !== name);
   });
@@ -361,8 +374,8 @@ export function saveImage(original: string | undefined, img: ImageResource) {
 export async function removeImage(name: string) {
   const r = useReport.getState().report;
   const users = r.bands.flatMap((b) => b.elements).filter((e) => e.type === 'image' && e.source === IMAGE_REF_PREFIX + name).length;
-  const extra = users ? `\n${users} elemento(s) do relatório usam esta imagem e ficarão sem origem.` : '';
-  if (!(await dialogs.confirm(`Remover a imagem "${name}"?${extra}`))) return;
+  const extra = users ? t('cmd.imageUsers', { n: users }) : '';
+  if (!(await dialogs.confirm(t('cmd.confirmRemoveImage', { name, extra })))) return;
   useReport.getState().update((d) => {
     d.images = (d.images ?? []).filter((x) => x.name !== name);
     if (!d.images.length) delete d.images;
@@ -386,7 +399,7 @@ export function saveGroup(original: string | undefined, g: GroupDef) {
 }
 
 export async function removeGroup(name: string) {
-  if (!(await dialogs.confirm(`Remover o grupo "${name}" e suas bandas?`))) return;
+  if (!(await dialogs.confirm(t('cmd.confirmRemoveGroup', { name })))) return;
   useReport.getState().update((d) => {
     d.groups = (d.groups ?? []).filter((g) => g.name !== name);
     d.bands = d.bands.filter((b) => b.group !== name);
@@ -407,7 +420,7 @@ export function moveGroupUp(name: string) {
 export async function refreshAllFields() {
   const { report, filePath } = useReport.getState();
   const queries = report.dataSources.flatMap((d) => d.queries.map((q) => q.name));
-  if (!queries.length) return useUi.getState().notify('Nenhuma query no relatório', 'error');
+  if (!queries.length) return useUi.getState().notify(t('cmd.noQueries'), 'error');
   const fields = { ...useUi.getState().fields };
   const failed: string[] = [];
   await Promise.all(
@@ -421,7 +434,7 @@ export async function refreshAllFields() {
   );
   useUi.getState().set({ fields, showLeft: true });
   if (failed.length) useUi.getState().notify(failed.join('\n'), 'error');
-  else useUi.getState().notify(`Campos atualizados (${queries.length} quer${queries.length > 1 ? 'ies' : 'y'})`, 'success');
+  else useUi.getState().notify(t('cmd.fieldsUpdated', { n: queries.length }), 'success');
 }
 
 // ---- exibir
@@ -458,7 +471,7 @@ function pushRecent(path: string) {
   }
 }
 
-const confirmDiscard = async () => !useReport.getState().dirty || (await dialogs.confirm('Descartar alterações não salvas?'));
+const confirmDiscard = async () => !useReport.getState().dirty || (await dialogs.confirm(t('cmd.discard')));
 
 const resetSession = () =>
   useUi.getState().set({ fields: {}, paramValues: {}, selectedIds: [], selectedBandId: undefined, issues: [] });
@@ -496,7 +509,7 @@ export async function save(saveAs = false) {
     useUi.getState().set({ issues: await api.saveReport(path, st.report) });
     useReport.getState().markSaved(path);
     pushRecent(path);
-    useUi.getState().notify('Relatório salvo', 'success');
+    useUi.getState().notify(t('cmd.saved'), 'success');
   } catch (e) {
     dialogs.error((e as Error).message);
   }

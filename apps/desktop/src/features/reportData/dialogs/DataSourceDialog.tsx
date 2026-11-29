@@ -9,6 +9,7 @@ import { freeName, saveDataSource } from '../../../state/commands';
 import { ConnectionsDialog } from '../../connections/ConnectionsPanel';
 import { DialogFooter } from './DialogFooter';
 
+import { t } from '../../../i18n';
 export const PROVIDERS: ProviderKind[] = ['sqlite', 'postgres', 'mysql', 'mssql', 'odbc', 'csv', 'json', 'rest'];
 
 type Source = Omit<DataSourceDef, 'queries'>;
@@ -30,39 +31,39 @@ export function DataSourceDialog({ target, onClose }: { target?: string; onClose
   const fileBased = ['sqlite', 'csv', 'json'].includes(ds.provider);
   const pathKey = ds.provider === 'rest' ? 'url' : 'path';
   const error = !ds.id.trim()
-    ? 'Informe o identificador'
+    ? t('dlg.src.enterId')
     : report.dataSources.some((x) => x.id === ds.id && x.id !== target)
-      ? `Já existe a fonte "${ds.id}"`
+      ? t('dlg.src.exists', { name: ds.id })
       : undefined;
 
   return (
     <Modal
-      title={target ? `Propriedades da Fonte de Dados · ${target}` : 'Nova fonte de dados'}
+      title={target ? t('dlg.src.propsTitle', { name: target }) : t('dlg.src.newTitle')}
       onClose={onClose}
       footer={<DialogFooter error={error} onOk={() => { saveDataSource(target, ds); onClose(); }} onCancel={onClose} />}
     >
       <div className="form">
         <div className="grid2">
-          <Field label="Identificador">
+          <Field label={t('dlg.src.id')}>
             <TextInput value={ds.id} mono live onCommit={(id) => patch({ id: id.replace(/\s+/g, '_') })} />
           </Field>
-          <Field label="Provider">
+          <Field label={t('dlg.src.provider')}>
             <Select value={ds.provider} options={PROVIDERS} onChange={(provider) => patch({ provider, connectionRef: undefined })} />
           </Field>
         </div>
-        <Field label="Conexão salva" hint="Perfis com senha no cofre do sistema operacional">
+        <Field label={t('dlg.src.connection')} hint={t('dlg.src.connectionHint')}>
           <span className="row">
             <Select
               value={ds.connectionRef ?? ''}
-              options={[{ value: '', label: fileBased ? '(caminho inline)' : '(nenhuma)' }, ...compatible.map((c) => ({ value: c.alias, label: c.alias }))]}
+              options={[{ value: '', label: fileBased ? t('dlg.src.inlinePath') : t('dlg.src.none') }, ...compatible.map((c) => ({ value: c.alias, label: c.alias }))]}
               onChange={(v) => patch({ connectionRef: v || undefined })}
             />
-            <button title="Gerenciar conexões" onClick={() => setConnections(true)}>🔌</button>
+            <button title={t('dlg.src.manage')} onClick={() => setConnections(true)}>🔌</button>
           </span>
         </Field>
         {!ds.connectionRef &&
           (fileBased || ds.provider === 'rest' ? (
-            <Field label={ds.provider === 'rest' ? 'URL' : 'Arquivo'} hint="Caminho relativo ao .nrep ou absoluto">
+            <Field label={ds.provider === 'rest' ? 'URL' : 'Arquivo'} hint={t('dlg.src.pathHint')}>
               <span className="row">
                 <TextInput value={ds.options?.[pathKey] ?? ''} mono live onCommit={(v) => patch({ options: { ...(ds.options ?? {}), [pathKey]: v } })} />
                 {fileBased && (
@@ -78,7 +79,7 @@ export function DataSourceDialog({ target, onClose }: { target?: string; onClose
               </span>
             </Field>
           ) : (
-            <Field label="Variável de ambiente" hint="Nome da variável com a connection string">
+            <Field label={t('dlg.src.env')} hint={t('dlg.src.envHint')}>
               <TextInput value={ds.connectionStringRef ?? ''} mono live placeholder="ENV_DB_CONN" onCommit={(v) => patch({ connectionStringRef: v || undefined })} />
             </Field>
           ))}

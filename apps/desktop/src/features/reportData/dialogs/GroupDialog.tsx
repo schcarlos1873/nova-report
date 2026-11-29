@@ -5,6 +5,7 @@ import { useReport } from '../../../state/reportStore';
 import { useUi } from '../../../state/uiStore';
 import { freeName, saveGroup } from '../../../state/commands';
 import { DialogFooter } from './DialogFooter';
+import { t } from '../../../i18n';
 
 export function GroupDialog({ target, onClose }: { target?: string; onClose: () => void }) {
   const report = useReport((s) => s.report);
@@ -18,37 +19,37 @@ export function GroupDialog({ target, onClose }: { target?: string; onClose: () 
   });
   const patch = (x: Partial<GroupDef>) => setG((cur) => ({ ...cur, ...x }));
   const error = !g.name.trim()
-    ? 'Informe o nome'
+    ? t('dlg.enterName')
     : groups.some((x) => x.name === g.name && x.name !== target)
-      ? `Já existe o grupo "${g.name}"`
+      ? t('dlg.grp.exists', { name: g.name })
       : !g.expression.trim()
-        ? 'Informe a chave'
+        ? t('dlg.grp.enterKey')
         : undefined;
 
   return (
     <Modal
-      title={target ? `Propriedades do Grupo · ${target}` : 'Novo grupo'}
+      title={target ? t('dlg.grp.propsTitle', { name: target }) : t('dlg.grp.newTitle')}
       onClose={onClose}
       footer={<DialogFooter error={error} onOk={() => { saveGroup(target, { ...g, pageBreakBetween: g.pageBreakBetween || undefined }); onClose(); }} onCancel={onClose} />}
     >
       <div className="form">
-        <Field label="Nome">
+        <Field label={t('dlg.name')}>
           <TextInput value={g.name} mono live onCommit={(name) => patch({ name: name.replace(/\s+/g, '_') })} />
         </Field>
-        <Field label="Chave (expressão)" hint="O detalhe é quebrado sempre que o valor muda">
+        <Field label={t('dlg.grp.key')} hint={t('dlg.grp.keyHint')}>
           <TextInput value={g.expression} mono live onCommit={(expression) => patch({ expression })} />
         </Field>
         {known.length > 0 && (
-          <Field label={`Campo de ${detailQuery}`}>
+          <Field label={t('dlg.grp.fieldOf', { query: detailQuery ?? '' })}>
             <Select
               value={known.find((f) => g.expression === `Fields.${f.name}`)?.name ?? ''}
-              options={[{ value: '', label: '(expressão livre)' }, ...known.map((f) => ({ value: f.name, label: f.name }))]}
+              options={[{ value: '', label: t('dlg.grp.freeExpr') }, ...known.map((f) => ({ value: f.name, label: f.name }))]}
               onChange={(f) => f && patch({ expression: `Fields.${f}` })}
             />
           </Field>
         )}
-        <Toggle label="Nova página por grupo" checked={!!g.pageBreakBetween} onChange={(pageBreakBetween) => patch({ pageBreakBetween })} />
-        <p className="muted small">A query do detalhe deve estar ordenada pelas chaves dos grupos. Um grupo novo cria seu cabeçalho e rodapé.</p>
+        <Toggle label={t('dlg.grp.pageBreak')} checked={!!g.pageBreakBetween} onChange={(pageBreakBetween) => patch({ pageBreakBetween })} />
+        <p className="muted small">{t('dlg.grp.note')}</p>
       </div>
     </Modal>
   );

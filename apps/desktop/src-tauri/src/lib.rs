@@ -83,6 +83,7 @@ pub fn run() {
             commands::reload_extensions,
             commands::set_extension_enabled,
             commands::validate_extension,
+            commands::render_barcode_preview,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o NovaReport Builder");

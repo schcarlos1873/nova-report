@@ -5,6 +5,7 @@ import { api } from '../../infra/api';
 import { dialogs } from '../../infra/dialogs';
 import { useReport } from '../../state/reportStore';
 import { useUi } from '../../state/uiStore';
+import { t as tt } from '../../i18n';
 
 export async function refreshConnections() {
   try {
@@ -27,7 +28,7 @@ export function ConnectionsPanel() {
   return (
     <div className="connections">
       <Section
-        title="Conexões"
+        title={tt('conn.title')}
         actions={
           <button
             className="link"
@@ -40,7 +41,7 @@ export function ConnectionsPanel() {
           </button>
         }
       >
-        {connections.length === 0 && <p className="muted small">Nenhuma conexão salva. Senhas ficam no cofre do sistema operacional, nunca no .nrep.</p>}
+        {connections.length === 0 && <p className="muted small">{tt('conn.empty')}</p>}
         {connections.map((c) => (
           <div key={c.alias} className="conn">
             <div className="conn-row">
@@ -50,7 +51,7 @@ export function ConnectionsPanel() {
               <span className={`db-badge db-${c.provider}`}>{c.provider}</span>
               <strong className="conn-alias" onDoubleClick={() => { setIsNew(false); setEditing(c); }}>{c.alias}</strong>
               <span className="spacer" />
-              <button className="icon-btn" title="Editar" onClick={() => { setIsNew(false); setEditing(c); }}>✎</button>
+              <button className="icon-btn" title={tt('conn.edit')} onClick={() => { setIsNew(false); setEditing(c); }}>✎</button>
             </div>
             {openAlias === c.alias && <SchemaTree alias={c.alias} profile={c} />}
           </div>
@@ -62,7 +63,7 @@ export function ConnectionsPanel() {
 }
 
 function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProfile; isNew: boolean; onClose: () => void }) {
-  const drivers = useUi((s) => s.info?.drivers ?? []);
+  const drivers = useUi((s) => s.info?.drivers) ?? [];
   const notify = useUi((s) => s.notify);
   const [p, setP] = useState<ConnectionProfile>(initial);
   const [password, setPassword] = useState('');
@@ -99,10 +100,10 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
         const r = await api.diagnoseConnection(p, password || undefined, id);
         if (testId.current !== id) return;
         setReport(r);
-        setStatus(r.ok ? { ok: true, msg: `Conectado em ${r.elapsedMs} ms` } : { ok: false, msg: r.error ?? 'Falhou' });
+        setStatus(r.ok ? { ok: true, msg: tt('conn.connectedIn', { ms: r.elapsedMs }) } : { ok: false, msg: r.error ?? tt('conn.failed') });
       } else {
         const ms = await api.testConnection(p, password || undefined, id);
-        if (testId.current === id) setStatus({ ok: true, msg: `Conectado em ${ms} ms` });
+        if (testId.current === id) setStatus({ ok: true, msg: tt('conn.connectedIn', { ms }) });
       }
     } catch (e) {
       if (testId.current === id) setStatus({ ok: false, msg: (e as Error).message });
@@ -119,7 +120,7 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
     if (!id) return;
     testId.current = undefined;
     setBusy(false);
-    setStatus({ ok: false, msg: 'Teste de conexão cancelado.' });
+    setStatus({ ok: false, msg: tt('conn.cancelled') });
     void api.cancelConnectionTest(id).catch(() => {});
   };
 
@@ -136,7 +137,7 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
     try {
       await api.saveConnection(p, password || undefined);
       await refreshConnections();
-      notify(`Conexão "${p.alias}" salva`, 'success');
+      notify(tt('conn.saved', { alias: p.alias }), 'success');
       onClose();
     } catch (e) {
       setStatus({ ok: false, msg: (e as Error).message });
@@ -144,7 +145,7 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
   };
 
   const remove = async () => {
-    if (!(await dialogs.confirm(`Excluir a conexão "${p.alias}" e sua senha do cofre?`))) return;
+    if (!(await dialogs.confirm(tt('conn.confirmDelete', { alias: p.alias })))) return;
     await api.deleteConnection(p.alias);
     await refreshConnections();
     onClose();
@@ -152,31 +153,31 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
 
   return (
     <Modal
-      title={isNew ? 'Nova conexão' : `Conexão · ${initial.alias}`}
+      title={isNew ? tt('conn.newTitle') : tt('conn.editTitle', { alias: initial.alias })}
       onClose={onClose}
       footer={
         <>
           {status && <span className={`conn-status ${status.ok ? 'ok' : 'err'}`}>{status.msg}</span>}
           {busy && <span className="muted">Testando… {elapsed}s</span>}
           <span className="spacer" />
-          {!isNew && <button className="danger" onClick={remove}>Excluir</button>}
+          {!isNew && <button className="danger" onClick={remove}>{tt('conn.delete')}</button>}
           {busy ? (
-            <button onClick={cancelTest}>Cancelar</button>
+            <button onClick={cancelTest}>{tt('dlg.cancel')}</button>
           ) : (
             <>
-              <button title="Mostra cada etapa (DNS, endereços, TCP, TLS, login) com tempos" onClick={test(true)}>Diagnóstico</button>
-              <button onClick={test()}>Testar</button>
+              <button title={tt('conn.diagnoseTip')} onClick={test(true)}>{tt('conn.diagnose')}</button>
+              <button onClick={test()}>{tt('conn.test')}</button>
             </>
           )}
-          <button className="primary" disabled={!p.alias.trim()} onClick={save}>Salvar</button>
+          <button className="primary" disabled={!p.alias.trim()} onClick={save}>{tt('conn.save')}</button>
         </>
       }
     >
       <div className="form">
-        <Field label="Alias (usado no .nrep)">
+        <Field label={tt('conn.alias')}>
           <TextInput value={p.alias} mono live onCommit={(v) => patch({ alias: v.replace(/\s+/g, '_') })} />
         </Field>
-        <Field label="Driver">
+        <Field label={tt('conn.driver')}>
           <Select
             value={p.provider}
             options={drivers.map((d) => ({ value: d.id, label: `${d.name} · tier ${d.tier}` }))}
@@ -185,20 +186,20 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
         </Field>
         {has('host') && (
           <div className="grid2">
-            <Field label="Host" hint={p.provider === 'mssql' ? 'Instância nomeada: HOST\\INSTANCIA (porta via SQL Browser)' : undefined}>
+            <Field label={tt('conn.host')} hint={p.provider === 'mssql' ? 'Instância nomeada: HOST\\INSTANCIA (porta via SQL Browser)' : undefined}>
               <TextInput value={p.host ?? ''} live onCommit={(v) => patch({ host: v || undefined })}
-                placeholder={p.provider === 'mssql' ? 'servidor ou servidor\\INSTANCIA' : ''} />
+                placeholder={p.provider === 'mssql' ? tt('conn.instancePh') : ''} />
             </Field>
-            <Field label="Porta"><NumberInput value={p.port ?? driver?.defaultPort ?? 0} step={1} onCommit={(v) => patch({ port: v || undefined })} /></Field>
+            <Field label={tt('conn.port')}><NumberInput value={p.port ?? driver?.defaultPort ?? 0} step={1} onCommit={(v) => patch({ port: v || undefined })} /></Field>
           </div>
         )}
         {has('database') && (
-          <Field label={p.provider === 'odbc' ? 'DSN' : 'Banco de dados'}>
+          <Field label={p.provider === 'odbc' ? 'DSN' : tt('conn.database')}>
             <TextInput value={p.database ?? ''} live onCommit={(v) => patch({ database: v || undefined })} />
           </Field>
         )}
         {has('path') && (
-          <Field label={p.provider === 'rest' ? 'URL base' : 'Arquivo'}>
+          <Field label={p.provider === 'rest' ? tt('conn.baseUrl') : tt('conn.file')}>
             <span className="row">
               <TextInput value={p.path ?? ''} mono live onCommit={(v) => patch({ path: v || undefined })} />
               {p.provider !== 'rest' && (
@@ -212,21 +213,21 @@ function ConnectionDialog({ initial, isNew, onClose }: { initial: ConnectionProf
         )}
         {has('username') && (
           <div className="grid2">
-            <Field label="Usuário"><TextInput value={p.username ?? ''} live onCommit={(v) => patch({ username: v || undefined })} /></Field>
-            <Field label={p.provider === 'rest' ? 'Token / senha' : 'Senha'} hint="Armazenada no cofre do SO (Keychain/Credential Manager)">
+            <Field label={tt('conn.user')}><TextInput value={p.username ?? ''} live onCommit={(v) => patch({ username: v || undefined })} /></Field>
+            <Field label={p.provider === 'rest' ? 'Token / senha' : 'Senha'} hint={tt('conn.passwordHint')}>
               <input type="password" value={password} placeholder={isNew ? '' : '•••• (inalterada)'} onChange={(e) => setPassword(e.target.value)} />
             </Field>
           </div>
         )}
         {has('connectionString') && (
-          <Field label="Connection string (opcional)" hint="Use {PASSWORD} como marcador da senha">
+          <Field label={tt('conn.connString')} hint="Use {PASSWORD} como marcador da senha">
             <TextInput value={p.connectionString ?? ''} mono live onCommit={(v) => patch({ connectionString: v || undefined })}
               placeholder={p.provider === 'odbc' ? 'Driver={Oracle};Dbq=...;Uid=...;Pwd={PASSWORD}' : ''} />
           </Field>
         )}
-        {has('useTls') && <Toggle label="Exigir TLS/SSL" checked={p.useTls} onChange={(v) => patch({ useTls: v })} />}
+        {has('useTls') && <Toggle label={tt('conn.tls')} checked={p.useTls} onChange={(v) => patch({ useTls: v })} />}
         {has('connectTimeout') && (
-          <Field label="Timeout de conexão (s)" hint="Prazo para conectar e autenticar (padrão 15 s)">
+          <Field label={tt('conn.timeout')} hint={tt('conn.timeoutHint')}>
             <NumberInput value={timeoutSecs ? Number(timeoutSecs) : 15} step={1} min={1} max={600} onCommit={(v) => setTimeoutSecs(Math.round(v))} />
           </Field>
         )}
@@ -240,7 +241,7 @@ const LEVEL_ICON = { info: '·', ok: '✔', warn: '⚠', error: '✖' } as const
 
 function diagnosticsText(r: ConnectionDiagnostics) {
   const lines = r.steps.map((s) => `[${String(s.tMs).padStart(6)} ms] ${LEVEL_ICON[s.level]} ${s.message}`);
-  return [`Diagnóstico de conexão — ${r.environment}`, `Data: ${new Date().toISOString()}`, '', ...lines].join('\n');
+  return [tt('conn.diagReportTitle', { env: r.environment }), tt('conn.diagDate', { date: new Date().toISOString() }), '', ...lines].join('\n');
 }
 
 function DiagnosticsReport({ report, onClose }: { report: ConnectionDiagnostics; onClose: () => void }) {
@@ -248,22 +249,22 @@ function DiagnosticsReport({ report, onClose }: { report: ConnectionDiagnostics;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(diagnosticsText(report));
-      notify('Diagnóstico copiado', 'success');
+      notify(tt('conn.diagCopied'), 'success');
     } catch (e) {
-      notify(`Não foi possível copiar: ${(e as Error).message}`, 'error');
+      notify(tt('conn.copyFailed', { error: (e as Error).message }), 'error');
     }
   };
   return (
     <Modal
-      title={`Diagnóstico · ${report.ok ? 'conectado' : 'falhou'}`}
+      title={tt('conn.diagTitle', { status: tt(report.ok ? 'conn.connected' : 'conn.failedLower') })}
       onClose={onClose}
       wide
       footer={
         <>
           <span className="muted small">{report.environment}</span>
           <span className="spacer" />
-          <button onClick={copy}>Copiar</button>
-          <button className="primary" onClick={onClose}>Fechar</button>
+          <button onClick={copy}>{tt('conn.copy')}</button>
+          <button className="primary" onClick={onClose}>{tt('app.close')}</button>
         </>
       }
     >
@@ -293,7 +294,7 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
   }, [alias]);
 
   if (error) return <p className="err small">{error}</p>;
-  if (!tree) return <p className="muted small">Carregando schema…</p>;
+  if (!tree) return <p className="muted small">{tt('conn.loadingSchema')}</p>;
 
   const showData = async (t: TableMetadata) => {
     try {
@@ -323,7 +324,7 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
     useUi.getState().set({
       fields: { ...useUi.getState().fields, [t.name]: t.columns.map((c) => ({ name: c.name, dataType: c.arrowType })) },
     });
-    notify(`Query "${t.name}" adicionada ao relatório`, 'success');
+    notify(tt('conn.queryAdded', { name: t.name }), 'success');
   };
 
   const addProcedure = (schema: string, name: string) => {
@@ -339,7 +340,7 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
       const procedure = schema && !['main', 'public'].includes(schema) ? `${schema}.${name}` : name;
       ds.queries.push({ name: qname, sql: '', kind: 'storedProcedure', procedure });
     });
-    notify(`Procedure "${name}" adicionada — defina os parâmetros em Propriedades do Conjunto de Dados`, 'success');
+    notify(tt('conn.procAdded', { name }), 'success');
   };
 
   const node = (key: string, label: React.ReactNode, children?: React.ReactNode, extra?: React.ReactNode) => (
@@ -370,8 +371,8 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
         ),
       ),
       <span className="tree-actions">
-        <button className="link" title="Ver dados" onClick={() => showData(t)}>dados</button>
-        <button className="link" title="Adicionar como query do relatório" onClick={() => addQuery(t)}>+ query</button>
+        <button className="link" title={tt('conn.viewData')} onClick={() => showData(t)}>dados</button>
+        <button className="link" title={tt('conn.addQueryTip')} onClick={() => addQuery(t)}>{tt('conn.addQuery')}</button>
       </span>,
     );
 
@@ -389,7 +390,7 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
                 s.procedures.map((p) =>
                   node(`${s.name}:p:${p.name}`, <span className="tree-text">ƒ {p.name}</span>, undefined,
                     <span className="tree-actions">
-                      <button className="link" title="Adicionar como conjunto de dados (stored procedure)" onClick={() => addProcedure(p.schema, p.name)}>+ conjunto</button>
+                      <button className="link" title={tt('conn.addDatasetTip')} onClick={() => addProcedure(p.schema, p.name)}>{tt('conn.addDataset')}</button>
                     </span>)))}
           </>,
         ),
@@ -406,7 +407,7 @@ function SchemaTree({ alias, profile }: { alias: string; profile: ConnectionProf
 /** Gerenciador de conexões (aberto pela Ribbon ou pelo menu da Fonte de Dados). */
 export function ConnectionsDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Conexões" wide onClose={onClose} footer={<><span className="spacer" /><button onClick={onClose}>Fechar</button></>}>
+    <Modal title={tt('conn.title')} wide onClose={onClose} footer={<><span className="spacer" /><button onClick={onClose}>{tt('app.close')}</button></>}>
       <ConnectionsPanel />
     </Modal>
   );

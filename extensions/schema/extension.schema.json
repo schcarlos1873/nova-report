@@ -85,7 +85,7 @@
             }
           }
         },
-        "samples": { "type": "string" },
+        "samples": { "type": "string", "description": "Valor de amostra válido (usado no canvas do designer e nos testes da extensão)" },
         "experimental": { "type": "boolean" }
       }
     }

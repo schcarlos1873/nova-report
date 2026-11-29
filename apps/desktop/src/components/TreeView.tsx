@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 
 export interface TreeNode {
@@ -115,7 +116,7 @@ export function TreeView({ nodes, expanded, onToggle, label }: Props) {
               <button
                 className="rtree-chevron"
                 tabIndex={-1}
-                aria-label={open ? 'Recolher' : 'Expandir'}
+                aria-label={open ? t('tree.collapse') : t('tree.expand')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggle(n.id, !open);

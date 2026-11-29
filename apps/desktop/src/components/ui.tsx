@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
 
 export function Section({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
@@ -84,7 +85,7 @@ export function NumberInput({
       step={step}
       value={v}
       placeholder={mixed ? '—' : undefined}
-      title={mixed ? 'Valores diferentes na seleção' : undefined}
+      title={mixed ? t('ui.mixed') : undefined}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -94,11 +95,11 @@ export function NumberInput({
 
 export function ColorInput({ value, onCommit, allowEmpty, mixed }: { value?: string; onCommit: (v?: string) => void; allowEmpty?: boolean; mixed?: boolean }) {
   return (
-    <span className="color-input" title={mixed ? 'Valores diferentes na seleção' : undefined}>
+    <span className="color-input" title={mixed ? t('ui.mixed') : undefined}>
       <input type="color" value={value ?? '#ffffff'} onChange={(e) => onCommit(e.target.value)} />
-      <TextInput value={mixed ? '' : value ?? ''} placeholder={mixed ? '— (vários)' : allowEmpty ? 'nenhuma' : ''} mono onCommit={(v) => onCommit(v.trim() || undefined)} />
+      <TextInput value={mixed ? '' : value ?? ''} placeholder={mixed ? t('ui.several') : allowEmpty ? t('ui.none') : ''} mono onCommit={(v) => onCommit(v.trim() || undefined)} />
       {allowEmpty && (value || mixed) && (
-        <button className="icon-btn" title="Remover cor" onClick={() => onCommit(undefined)}>
+        <button className="icon-btn" title={t('ui.removeColor')} onClick={() => onCommit(undefined)}>
           ×
         </button>
       )}
@@ -132,7 +133,7 @@ export function Select<T extends string>({
 
 export function Toggle({ checked, onChange, label, mixed }: { checked: boolean; onChange: (v: boolean) => void; label: string; mixed?: boolean }) {
   return (
-    <label className="toggle" title={mixed ? 'Valores diferentes na seleção' : undefined}>
+    <label className="toggle" title={mixed ? t('ui.mixed') : undefined}>
       <input
         type="checkbox"
         checked={!mixed && checked}

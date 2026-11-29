@@ -218,6 +218,8 @@ export interface GroupDef {
 }
 
 export interface ReportMeta {
+  /** Idioma de formatação do relatório (`pt-BR` | `en-US` | `es-ES`); ausente = pt-BR. */
+  locale?: string;
   title: string;
   description?: string;
   author?: string;
@@ -239,6 +241,9 @@ export interface ReportDefinition {
 }
 
 export interface ValidationIssue {
+  /** Código estável para tradução (`issue.<code>`); ausente = só `message` (pt-BR). */
+  code?: string;
+  params?: Record<string, string>;
   severity: 'error' | 'warning';
   path: string;
   message: string;
@@ -372,6 +377,32 @@ export interface SymbologyDescriptor {
   supportsCircular: boolean;
   supportsHrt: boolean;
   experimental: boolean;
+  /** JSON Schema das opções (gera o formulário de propriedades). */
+  inputSchema?: JsonSchema;
+  defaults?: Record<string, unknown>;
+  /** Valor de amostra válido declarado pela extensão. */
+  sample?: string;
+}
+
+/** Subconjunto de JSON Schema usado pelos `inputSchema` das extensões. */
+export interface JsonSchema {
+  type?: 'object' | 'string' | 'number' | 'integer' | 'boolean';
+  title?: string;
+  description?: string;
+  enum?: (string | number)[];
+  minimum?: number;
+  maximum?: number;
+  default?: unknown;
+  properties?: Record<string, JsonSchema>;
+  additionalProperties?: boolean;
+}
+
+/** SVG do barcode para o canvas (`render_barcode_preview`). */
+export interface BarcodePreview {
+  svg: string;
+  warnings: string[];
+  valid: boolean;
+  sample: boolean;
 }
 
 export interface ExtensionInfo {

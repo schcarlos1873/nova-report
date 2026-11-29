@@ -9,6 +9,9 @@ import { DesignerCanvas } from './features/designer/DesignerCanvas';
 import { PropertiesPanel } from './features/properties/PropertiesPanel';
 import { DataDialogs, ReportDataPanel } from './features/reportData/ReportDataPanel';
 import { PreviewPane } from './features/preview/PreviewPane';
+import { ExtensionsPanel } from './features/barcode/ExtensionsPanel';
+import { useExtensions } from './state/barcodes';
+import { t, translateCode, useT } from './i18n';
 
 /** Arrastar a borda direita da barra "Dados do Relatório" ajusta a largura (duplo clique restaura). */
 function Splitter() {
@@ -45,7 +48,7 @@ function Splitter() {
       className="splitter"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Redimensionar Dados do Relatório"
+      aria-label={t('app.resizeData')}
       aria-valuemin={LEFT_MIN}
       aria-valuemax={LEFT_MAX}
       aria-valuenow={w}
@@ -63,6 +66,7 @@ function Splitter() {
 export default function App() {
   const { report, filePath, dirty } = useReport();
   const ui = useUi();
+  const tr = useT();
   const issues = ui.issues;
 
   // ---- inicialização
@@ -70,6 +74,12 @@ export default function App() {
     api.appInfo().then((info) => useUi.getState().set({ info }), (e: Error) => useUi.getState().notify(e.message, 'error'));
     api.listConnections().then((connections) => useUi.getState().set({ connections }), () => {});
   }, []);
+
+  // ---- extensões: `extensions/` do projeto entram ao abrir/salvar um .nrep (mesma composição da CLI)
+  useEffect(() => {
+    if (filePath) void useExtensions.getState().reload(filePath);
+    else void useExtensions.getState().load();
+  }, [filePath]);
 
   // ---- título da janela
   useEffect(() => {
@@ -151,7 +161,7 @@ export default function App() {
         {ui.mode === 'design' ? (
           <>
             {ui.showLeft && (
-              <aside className="left" aria-label="Dados do Relatório">
+              <aside className="left" aria-label={t('tree.title')}>
                 <ReportDataPanel />
                 <Splitter />
               </aside>
@@ -160,7 +170,14 @@ export default function App() {
               <DesignerCanvas />
             </section>
             {ui.showRight && (
-              <aside className="right" aria-label="Propriedades">
+              <aside className="right" aria-label={t('props.title')}>
+                <header className="left-header right-header">
+                  <strong>{tr('props.title')}</strong>
+                  <button className="icon-btn" title={tr('props.close')} aria-label={tr('props.close')}
+                    onClick={() => ui.set({ showRight: false })}>
+                    ×
+                  </button>
+                </header>
                 <div className="panel-scroll">
                   <PropertiesPanel />
                 </div>
@@ -175,12 +192,12 @@ export default function App() {
       </main>
 
       <footer className="statusbar">
-        <span>{filePath ?? 'Sem título'}{dirty ? ' · não salvo' : ''}</span>
+        <span>{filePath ?? tr('app.untitled')}{dirty ? tr('app.unsaved') : ''}</span>
         <span className="spacer" />
-        <span>{report.bands.reduce((n, b) => n + b.elements.length, 0)} elementos · {report.bands.length} bandas</span>
+        <span>{tr('app.counts', { elements: report.bands.reduce((n, b) => n + b.elements.length, 0), bands: report.bands.length })}</span>
         <span>Zoom {Math.round(ui.zoom * 100)}%</span>
         <button className={`issues ${errors ? 'has-errors' : warnings ? 'has-warnings' : 'clean'}`} onClick={() => ui.set({ showIssues: !ui.showIssues })}>
-          {errors ? `✖ ${errors} erro(s)` : '✔ válido'}{warnings ? ` · ⚠ ${warnings}` : ''}
+          {errors ? tr('app.errors', { n: errors }) : tr('app.valid')}{warnings ? ` · ⚠ ${warnings}` : ''}
         </button>
         <span className="muted">v{ui.info?.version ?? '…'}</span>
       </footer>
@@ -188,15 +205,15 @@ export default function App() {
       {ui.showIssues && (
         <div className="issues-panel">
           <header>
-            <strong>Validação</strong>
-            <button className="icon-btn" aria-label="Fechar" onClick={() => ui.set({ showIssues: false })}>×</button>
+            <strong>{t('app.validation')}</strong>
+            <button className="icon-btn" aria-label={t('app.close')} onClick={() => ui.set({ showIssues: false })}>×</button>
           </header>
-          {issues.length === 0 && <p className="muted" style={{ padding: '8px 12px', margin: 0 }}>✔ Nenhum problema encontrado.</p>}
+          {issues.length === 0 && <p className="muted" style={{ padding: '8px 12px', margin: 0 }}>{t('app.noIssues')}</p>}
           <ul>
             {issues.map((i, k) => (
               <li key={k} className={i.severity}>
                 <span className="mono">{i.path}</span>
-                <span>{i.message}</span>
+                <span>{translateCode('issue', i.code, i.params, i.message)}</span>
               </li>
             ))}
           </ul>
@@ -204,6 +221,7 @@ export default function App() {
       )}
 
       <DataDialogs />
+      {ui.showExtensions && <ExtensionsPanel />}
       {ui.toast && <div className={`toast ${ui.toast.kind}`}>{ui.toast.text}</div>}
     </div>
   );

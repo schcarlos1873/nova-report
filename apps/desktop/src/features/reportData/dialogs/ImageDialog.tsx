@@ -8,12 +8,13 @@ import { useReport } from '../../../state/reportStore';
 import { useUi } from '../../../state/uiStore';
 import { freeName, queryNames, saveImage } from '../../../state/commands';
 import { DialogFooter } from './DialogFooter';
+import { t } from '../../../i18n';
 
-const KINDS: { value: ImageKind; label: string; hint: string }[] = [
-  { value: 'file', label: 'Local', hint: 'Arquivo no disco, relativo ao .nrep quando estiver na mesma pasta' },
-  { value: 'url', label: 'URL', hint: 'Baixada a cada geração do relatório' },
-  { value: 'embedded', label: 'Embed', hint: 'Gravada dentro do .nrep (até 5 MB)' },
-  { value: 'database', label: 'Banco de dados', hint: 'Campo de uma query (BLOB, base64 ou data URI), lido a cada registro' },
+const kinds = (): { value: ImageKind; label: string; hint: string }[] => [
+  { value: 'file', label: t('dlg.img.local'), hint: t('dlg.img.localHint') },
+  { value: 'url', label: 'URL', hint: t('dlg.img.urlHint') },
+  { value: 'embedded', label: t('dlg.img.embed'), hint: t('dlg.img.embedHint') },
+  { value: 'database', label: t('dlg.img.database'), hint: t('dlg.img.databaseHint') },
 ];
 const EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'];
 const formatBytes = (n: number) => (n < 1024 ? `${Math.round(n)} bytes` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
@@ -32,15 +33,15 @@ export function ImageDialog({ target, onClose }: { target?: string; onClose: () 
   const known = img.query ? fields[img.query] ?? [] : [];
 
   const error = !img.name.trim()
-    ? 'Informe o nome'
+    ? t('dlg.enterName')
     : images.some((x) => x.name === img.name && x.name !== target)
       ? `Já existe a imagem "${img.name}"`
       : img.kind === 'database'
-        ? !img.query || !img.field ? 'Escolha a query e o campo' : undefined
+        ? !img.query || !img.field ? t('dlg.img.chooseQueryField') : undefined
         : !img.value?.trim()
-          ? 'Informe a origem da imagem'
+          ? t('dlg.img.enterSource')
           : img.kind === 'url' && !/^https?:\/\//i.test(img.value)
-            ? 'A URL deve começar com http:// ou https://'
+            ? t('dlg.img.urlScheme')
             : undefined;
 
   const ok = () => {
@@ -70,13 +71,13 @@ export function ImageDialog({ target, onClose }: { target?: string; onClose: () 
   const thumb = img.kind === 'embedded' || img.kind === 'url' ? img.value : undefined;
 
   return (
-    <Modal title={target ? `Propriedades da Imagem · ${target}` : 'Adicionar imagem'} onClose={onClose} footer={<DialogFooter error={error} onOk={ok} onCancel={onClose} />}>
+    <Modal title={target ? t('dlg.img.propsTitle', { name: target }) : t('dlg.img.newTitle')} onClose={onClose} footer={<DialogFooter error={error} onOk={ok} onCancel={onClose} />}>
       <div className="form">
-        <Field label="Nome (referência image:nome)">
+        <Field label={t('dlg.img.name')}>
           <TextInput value={img.name} mono live onCommit={(name) => patch({ name: name.replace(/[^\w.-]/g, '_') })} />
         </Field>
-        <div className="row gap" role="radiogroup" aria-label="Origem da imagem">
-          {KINDS.map((k) => (
+        <div className="row gap" role="radiogroup" aria-label={t('dlg.img.source')}>
+          {kinds().map((k) => (
             <label key={k.value} className="toggle" title={k.hint}>
               <input
                 type="radio"
@@ -89,10 +90,10 @@ export function ImageDialog({ target, onClose }: { target?: string; onClose: () 
             </label>
           ))}
         </div>
-        <p className="muted small">{KINDS.find((k) => k.value === img.kind)?.hint}</p>
+        <p className="muted small">{kinds().find((k) => k.value === img.kind)?.hint}</p>
 
         {img.kind === 'file' && (
-          <Field label="Arquivo">
+          <Field label={t('dlg.img.file')}>
             <span className="row">
               <TextInput value={img.value ?? ''} mono live placeholder="imagens/logo.svg" onCommit={(value) => patch({ value })} />
               <button onClick={pick}>…</button>
@@ -105,19 +106,19 @@ export function ImageDialog({ target, onClose }: { target?: string; onClose: () 
           </Field>
         )}
         {img.kind === 'embedded' && (
-          <Field label="Arquivo a embutir">
+          <Field label={t('dlg.img.embedFile')}>
             <span className="row">
-              <span className="muted small grow">{img.value ? `${img.value.match(/^data:([^;,]+)/)?.[1] ?? 'imagem'} · ${formatBytes(((img.value.length - img.value.indexOf(',') - 1) * 3) / 4)}` : 'Nenhum arquivo escolhido'}</span>
-              <button onClick={pick}>Escolher…</button>
+              <span className="muted small grow">{img.value ? `${img.value.match(/^data:([^;,]+)/)?.[1] ?? t('dlg.img.image')} · ${formatBytes(((img.value.length - img.value.indexOf(',') - 1) * 3) / 4)}` : 'Nenhum arquivo escolhido'}</span>
+              <button onClick={pick}>{t('dlg.img.choose')}</button>
             </span>
           </Field>
         )}
         {img.kind === 'database' && (
           <div className="grid2">
-            <Field label="Conjunto de dados">
+            <Field label={t('dlg.img.dataset')}>
               <Select value={img.query} options={queries} onChange={(query) => patch({ query, field: undefined })} />
             </Field>
-            <Field label="Campo">
+            <Field label={t('dlg.img.field')}>
               {known.length ? (
                 <Select value={img.field} options={known.map((f) => f.name)} onChange={(field) => patch({ field })} />
               ) : (
@@ -126,7 +127,7 @@ export function ImageDialog({ target, onClose }: { target?: string; onClose: () 
             </Field>
           </div>
         )}
-        {thumb && <img className="img-thumb" src={thumb} alt={`Prévia de ${img.name}`} />}
+        {thumb && <img className="img-thumb" src={thumb} alt={t('dlg.img.previewAlt', { name: img.name })} />}
       </div>
     </Modal>
   );

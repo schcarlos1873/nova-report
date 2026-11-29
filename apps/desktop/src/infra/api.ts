@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   AppInfo,
+  BarcodePreview,
   ConnectionDiagnostics,
   ConnectionProfile,
   DatabaseTree,
@@ -13,6 +14,7 @@ import type {
   PreviewResult,
   QueryPreview,
   ReportDefinition,
+  ReportElement,
   ValidationIssue,
 } from '../domain/types';
 
@@ -55,4 +57,5 @@ export const api = {
   reloadExtensions: (reportPath?: string) => call<ExtensionsSnapshot>('reload_extensions', { reportPath }),
   setExtensionEnabled: (id: string, enabled: boolean) => call<ExtensionsSnapshot>('set_extension_enabled', { id, enabled }),
   validateExtension: (path: string) => call<ExtensionValidationReport>('validate_extension', { path }),
+  renderBarcodePreview: (element: ReportElement, sample?: string) => call<BarcodePreview>('render_barcode_preview', { element, sample }),
 };

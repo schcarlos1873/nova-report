@@ -1,11 +1,14 @@
 {
   "id": "nova.barcode-zint",
   "displayName": "Barcodes (Zint)",
-  "description": "Zint 2.16.0 (libzint, BSD-3-Clause) compilado para WASM em tools/zint-wasm. Fase 5: simbologias piloto Code 128, QR Code e Data Matrix; as demais entram por ondas na fase 7.",
+  "description": "Zint 2.16.0 (libzint, BSD-3-Clause) compilado para WASM em tools/zint-wasm. 59 simbologias do SRS §6: lineares, família 2 de 5, 2D matriz, empilhados e compostos GS1.",
   "version": "1.0.0",
   "publisher": "nova",
   "license": "BSD-3-Clause AND MIT",
-  "engines": { "novaReport": ">=0.1.0", "extensionApi": "1" },
+  "engines": {
+    "novaReport": ">=0.1.0",
+    "extensionApi": "1"
+  },
   "kind": "wasm-encoder",
   "main": "encoder.wasm",
   "integrity": "sha256-mp5bU6Pp/TOPhEqlO8Guj8TLacfhLJO3ND+fTvFxe8o=",
@@ -16,61 +19,2296 @@
         "label": "Code 128",
         "category": "linear",
         "standard": "ISO/IEC 15417",
-        "aliases": ["Code 128 A/B/C", "BarcodeC128B", "BarcodeC128C"],
+        "aliases": [
+          "Code 128 A/B/C",
+          "BarcodeC128B",
+          "BarcodeC128C"
+        ],
         "engineSymbology": "CODE128",
         "supportsCircular": true,
         "supportsHrt": true,
-        "defaults": { "height": 50, "quiet-zones": true },
+        "defaults": {
+          "quiet-zones": true
+        },
         "inputSchema": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "height": { "type": "number", "minimum": 1, "title": "Altura (em módulos)" },
-            "show-hrt": { "type": "boolean", "title": "Texto legível" },
-            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" },
-            "text-gap": { "type": "number", "minimum": 0, "title": "Espaço barra-texto (módulos)" }
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
           }
-        }
+        },
+        "samples": "NOVA-0001234"
+      },
+      {
+        "id": "gs1-128",
+        "label": "GS1-128",
+        "category": "linear",
+        "standard": "GS1 General Specifications",
+        "aliases": [
+          "UCC/EAN-128",
+          "EAN-128"
+        ],
+        "engineSymbology": "GS1_128",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true,
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "(01)09501101020917(10)ABC123"
+      },
+      {
+        "id": "code39",
+        "label": "Code 39",
+        "category": "linear",
+        "standard": "ISO/IEC 16388",
+        "aliases": [
+          "Code 3 of 9",
+          "USD-3",
+          "LOGMARS"
+        ],
+        "engineSymbology": "CODE39",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ],
+              "title": "Dígito verificador mod 43 (1 = incluir)"
+            }
+          }
+        },
+        "samples": "CODE39-123"
+      },
+      {
+        "id": "code39ext",
+        "label": "Code 39 Full ASCII",
+        "category": "linear",
+        "standard": "ISO/IEC 16388 (Full ASCII)",
+        "aliases": [
+          "Code 39 Extended",
+          "Extended Code 39"
+        ],
+        "engineSymbology": "EXCODE39",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ],
+              "title": "Dígito verificador mod 43 (1 = incluir)"
+            }
+          }
+        },
+        "samples": "Nova-39"
+      },
+      {
+        "id": "code93",
+        "label": "Code 93",
+        "category": "linear",
+        "standard": "AIM USS-93",
+        "aliases": [
+          "USS-93"
+        ],
+        "engineSymbology": "CODE93",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "NOVA93"
+      },
+      {
+        "id": "code11",
+        "label": "Code 11",
+        "category": "linear",
+        "standard": "AIM USD-8",
+        "aliases": [
+          "USD-8"
+        ],
+        "engineSymbology": "CODE11",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1,
+                2
+              ],
+              "title": "Dígitos verificadores (0 = 2, 1 = 1, 2 = nenhum)"
+            }
+          }
+        },
+        "samples": "0123-4567"
+      },
+      {
+        "id": "codabar",
+        "label": "Codabar",
+        "category": "linear",
+        "standard": "AIM USS-Codabar / EN 798",
+        "aliases": [
+          "NW-7",
+          "Code 2 of 7",
+          "Monarch"
+        ],
+        "engineSymbology": "CODABAR",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ],
+              "title": "Dígito verificador mod 16 (1 = incluir)"
+            }
+          }
+        },
+        "samples": "A123456B"
+      },
+      {
+        "id": "ean13",
+        "label": "EAN-13",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "aliases": [
+          "JAN-13",
+          "JAN",
+          "GTIN-13"
+        ],
+        "engineSymbology": "EAN13",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 12,
+              "title": "Espaço do add-on (módulos)"
+            }
+          }
+        },
+        "samples": "789123456789"
+      },
+      {
+        "id": "ean8",
+        "label": "EAN-8",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "aliases": [
+          "JAN-8",
+          "GTIN-8"
+        ],
+        "engineSymbology": "EAN8",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 12,
+              "title": "Espaço do add-on (módulos)"
+            }
+          }
+        },
+        "samples": "9638507"
+      },
+      {
+        "id": "upca",
+        "label": "UPC-A",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "aliases": [
+          "GTIN-12"
+        ],
+        "engineSymbology": "UPCA",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 12,
+              "title": "Espaço do add-on (módulos)"
+            }
+          }
+        },
+        "samples": "01234567890"
+      },
+      {
+        "id": "upce",
+        "label": "UPC-E",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "engineSymbology": "UPCE",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 12,
+              "title": "Espaço do add-on (módulos)"
+            }
+          }
+        },
+        "samples": "0123456"
+      },
+      {
+        "id": "ean-addon2",
+        "label": "Add-on EAN/UPC (2 dígitos)",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "aliases": [
+          "EAN-2",
+          "suplemento"
+        ],
+        "engineSymbology": "EAN_2ADDON",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "12"
+      },
+      {
+        "id": "ean-addon5",
+        "label": "Add-on EAN/UPC (5 dígitos)",
+        "category": "linear",
+        "standard": "ISO/IEC 15420",
+        "aliases": [
+          "EAN-5",
+          "suplemento"
+        ],
+        "engineSymbology": "EAN_5ADDON",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "52495"
+      },
+      {
+        "id": "msi",
+        "label": "MSI Plessey",
+        "category": "linear",
+        "standard": "sem norma ISO (MSI Data Corp.)",
+        "aliases": [
+          "Modified Plessey"
+        ],
+        "engineSymbology": "MSI_PLESSEY",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "title": "Verificador (0 nenhum, 1 mod 10, 2 mod 10/10, 3 mod 11, 4 mod 11/10, 5 mod 11 NCR, 6 mod 11/10 NCR)"
+            }
+          }
+        },
+        "samples": "1234567"
+      },
+      {
+        "id": "plessey",
+        "label": "Plessey (UK)",
+        "category": "linear",
+        "standard": "sem norma ISO",
+        "aliases": [
+          "UK Plessey"
+        ],
+        "engineSymbology": "PLESSEY",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "01234ABCD"
+      },
+      {
+        "id": "telepen",
+        "label": "Telepen",
+        "category": "linear",
+        "standard": "SB Electronic Systems",
+        "aliases": [
+          "Telepen Alpha"
+        ],
+        "engineSymbology": "TELEPEN",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "NOVA"
+      },
+      {
+        "id": "telepen-num",
+        "label": "Telepen Numérico",
+        "category": "linear",
+        "standard": "SB Electronic Systems",
+        "engineSymbology": "TELEPEN_NUM",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "123456"
+      },
+      {
+        "id": "bc412",
+        "label": "BC412",
+        "category": "linear",
+        "standard": "SEMI T1-95",
+        "aliases": [
+          "IBM BC412"
+        ],
+        "engineSymbology": "BC412",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "AQ45670"
+      },
+      {
+        "id": "channel",
+        "label": "Channel Code",
+        "category": "linear",
+        "standard": "ANSI/AIM BC12",
+        "engineSymbology": "CHANNEL",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 8,
+              "title": "Número de canais"
+            }
+          }
+        },
+        "samples": "3493"
+      },
+      {
+        "id": "dbar-omni",
+        "label": "GS1 DataBar Omnidirecional",
+        "category": "linear",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS-14",
+          "DataBar"
+        ],
+        "engineSymbology": "DBAR_OMN",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "0950110102091"
+      },
+      {
+        "id": "dbar-ltd",
+        "label": "GS1 DataBar Limited",
+        "category": "linear",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS Limited"
+        ],
+        "engineSymbology": "DBAR_LTD",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "0950110102091"
+      },
+      {
+        "id": "dbar-exp",
+        "label": "GS1 DataBar Expanded",
+        "category": "linear",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS Expanded"
+        ],
+        "engineSymbology": "DBAR_EXP",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true,
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "(01)09501101020917(3103)000123"
+      },
+      {
+        "id": "itf",
+        "label": "Interleaved 2 of 5",
+        "category": "linear",
+        "standard": "ISO/IEC 16390",
+        "aliases": [
+          "ITF",
+          "I2of5"
+        ],
+        "engineSymbology": "C25INTER",
+        "supportsCircular": true,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            },
+            "option-2": {
+              "type": "integer",
+              "enum": [
+                0,
+                1,
+                2
+              ],
+              "title": "Verificador (0 nenhum, 1 mod 10, 2 mod 10 oculto)"
+            }
+          }
+        },
+        "samples": "12345678"
+      },
+      {
+        "id": "itf14",
+        "label": "ITF-14",
+        "category": "linear",
+        "standard": "GS1 General Specifications",
+        "aliases": [
+          "SCC-14"
+        ],
+        "engineSymbology": "ITF14",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "1540014128876"
+      },
+      {
+        "id": "dun14",
+        "label": "DUN-14",
+        "category": "linear",
+        "standard": "GS1 (GTIN-14) · perfil de ITF-14",
+        "aliases": [
+          "GTIN-14 em ITF-14"
+        ],
+        "engineSymbology": "ITF14",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "1789123456789"
+      },
+      {
+        "id": "c25standard",
+        "label": "Standard 2 of 5",
+        "category": "linear",
+        "standard": "sem norma ISO (no Zint: Matrix 2 of 5)",
+        "aliases": [
+          "Matrix 2 of 5",
+          "Code 2 of 5 Matrix"
+        ],
+        "engineSymbology": "C25STANDARD",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "12345678"
+      },
+      {
+        "id": "c25ind",
+        "label": "Industrial 2 of 5",
+        "category": "linear",
+        "standard": "sem norma ISO",
+        "aliases": [
+          "Code 2 of 5",
+          "Discrete 2 of 5"
+        ],
+        "engineSymbology": "C25IND",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "12345678"
+      },
+      {
+        "id": "c25logic",
+        "label": "Datalogic 2 of 5",
+        "category": "linear",
+        "standard": "sem norma ISO",
+        "aliases": [
+          "China Post"
+        ],
+        "engineSymbology": "C25LOGIC",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "12345678"
+      },
+      {
+        "id": "c25iata",
+        "label": "IATA 2 of 5",
+        "category": "linear",
+        "standard": "IATA",
+        "aliases": [
+          "Airline 2 of 5"
+        ],
+        "engineSymbology": "C25IATA",
+        "supportsCircular": false,
+        "supportsHrt": true,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show-hrt": {
+              "type": "boolean",
+              "title": "Texto legível"
+            },
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "text-gap": {
+              "type": "number",
+              "minimum": 0,
+              "title": "Espaço barra-texto (módulos)"
+            }
+          }
+        },
+        "samples": "12345678"
       },
       {
         "id": "qrcode",
         "label": "QR Code",
         "category": "matrix",
         "standard": "ISO/IEC 18004",
+        "aliases": [
+          "GS1 QR"
+        ],
         "engineSymbology": "QRCODE",
+        "supportsCircular": false,
         "supportsHrt": false,
-        "defaults": { "quiet-zones": true },
+        "defaults": {
+          "quiet-zones": true
+        },
         "inputSchema": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "option-1": { "type": "integer", "enum": [1, 2, 3, 4], "title": "Correção de erro (1=L, 2=M, 3=Q, 4=H)" },
-            "option-2": { "type": "integer", "minimum": 1, "maximum": 40, "title": "Versão (tamanho)" },
-            "input-mode": { "enum": ["unicode", "data", "gs1"], "title": "Modo de entrada" },
-            "gs1-parens": { "type": "boolean", "title": "AIs GS1 entre parênteses" },
-            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" }
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "title": "Correção de erro (1=L, 2=M, 3=Q, 4=H)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "title": "Versão (tamanho)"
+            },
+            "input-mode": {
+              "enum": [
+                "unicode",
+                "data",
+                "gs1"
+              ],
+              "title": "Modo de entrada"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
           }
-        }
+        },
+        "samples": "https://example.com/amostra"
+      },
+      {
+        "id": "microqr",
+        "label": "Micro QR",
+        "category": "matrix",
+        "standard": "ISO/IEC 18004",
+        "engineSymbology": "MICROQR",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Correção de erro (1=L, 2=M, 3=Q)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "title": "Versão (M1–M4)"
+            }
+          }
+        },
+        "samples": "12345"
+      },
+      {
+        "id": "rmqr",
+        "label": "rMQR",
+        "category": "matrix",
+        "standard": "ISO/IEC 23941",
+        "aliases": [
+          "QR retangular"
+        ],
+        "engineSymbology": "RMQR",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                2,
+                4
+              ],
+              "title": "Correção de erro (2=M, 4=H)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 38,
+              "title": "Tamanho"
+            }
+          }
+        },
+        "samples": "NOVA123"
       },
       {
         "id": "datamatrix",
         "label": "Data Matrix",
         "category": "matrix",
         "standard": "ISO/IEC 16022",
+        "aliases": [
+          "ECC 200",
+          "GS1 DataMatrix",
+          "DMRE"
+        ],
         "engineSymbology": "DATAMATRIX",
+        "supportsCircular": false,
         "supportsHrt": false,
-        "defaults": { "quiet-zones": true },
+        "defaults": {
+          "quiet-zones": true
+        },
         "inputSchema": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "option-2": { "type": "integer", "minimum": 1, "maximum": 48, "title": "Tamanho (1 = 10x10 ... 24 = 144x144; 25-48 retangulares/DMRE)" },
-            "option-3": { "type": "integer", "title": "Opções (ex.: 101 = permitir DMRE)" },
-            "input-mode": { "enum": ["unicode", "data", "gs1"], "title": "Modo de entrada" },
-            "gs1-parens": { "type": "boolean", "title": "AIs GS1 entre parênteses" },
-            "quiet-zones": { "type": "boolean", "title": "Zona de silêncio" }
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "title": "Tamanho (1 = 10x10 … 24 = 144x144; 25+ retangulares/DMRE)"
+            },
+            "option-3": {
+              "type": "integer",
+              "enum": [
+                0,
+                100,
+                101
+              ],
+              "title": "Formas (0 todas, 100 só quadradas, 101 permitir DMRE)"
+            },
+            "input-mode": {
+              "enum": [
+                "unicode",
+                "data",
+                "gs1"
+              ],
+              "title": "Modo de entrada"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
           }
-        }
+        },
+        "samples": "NOVA REPORT 123"
+      },
+      {
+        "id": "aztec",
+        "label": "Aztec Code",
+        "category": "matrix",
+        "standard": "ISO/IEC 24778",
+        "engineSymbology": "AZTEC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "title": "Correção de erro (1=10% … 4=50%)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 36,
+              "title": "Tamanho"
+            },
+            "input-mode": {
+              "enum": [
+                "unicode",
+                "data",
+                "gs1"
+              ],
+              "title": "Modo de entrada"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "NOVA REPORT 123"
+      },
+      {
+        "id": "azrune",
+        "label": "Aztec Runes",
+        "category": "matrix",
+        "standard": "ISO/IEC 24778",
+        "engineSymbology": "AZRUNE",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "123"
+      },
+      {
+        "id": "maxicode",
+        "label": "MaxiCode",
+        "category": "matrix",
+        "standard": "ISO/IEC 16023",
+        "aliases": [
+          "UPS"
+        ],
+        "engineSymbology": "MAXICODE",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "title": "Modo (4 = padrão)"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Mensagem primária (modos 2 e 3)"
+            }
+          }
+        },
+        "samples": "NOVA REPORT 123"
+      },
+      {
+        "id": "gridmatrix",
+        "label": "Grid Matrix",
+        "category": "matrix",
+        "standard": "AIMD014",
+        "engineSymbology": "GRIDMATRIX",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "title": "Correção de erro"
+            }
+          }
+        },
+        "samples": "NOVA REPORT"
+      },
+      {
+        "id": "hanxin",
+        "label": "Han Xin",
+        "category": "matrix",
+        "standard": "ISO/IEC 20830",
+        "aliases": [
+          "Chinese Sensible"
+        ],
+        "engineSymbology": "HANXIN",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "title": "Correção de erro (L1–L4)"
+            }
+          }
+        },
+        "samples": "NOVA REPORT"
+      },
+      {
+        "id": "dotcode",
+        "label": "DotCode",
+        "category": "matrix",
+        "standard": "AIM ISS DotCode",
+        "engineSymbology": "DOTCODE",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "dot-size": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1,
+              "title": "Tamanho do ponto (fração do módulo)"
+            },
+            "input-mode": {
+              "enum": [
+                "unicode",
+                "data",
+                "gs1"
+              ],
+              "title": "Modo de entrada"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "NOVA 123"
+      },
+      {
+        "id": "pdf417",
+        "label": "PDF417",
+        "category": "stacked",
+        "standard": "ISO/IEC 15438",
+        "engineSymbology": "PDF417",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "title": "Nível de segurança (ECC)"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "title": "Colunas de dados"
+            }
+          }
+        },
+        "samples": "NOVA REPORT PDF417 1234567890"
+      },
+      {
+        "id": "pdf417comp",
+        "label": "Compact PDF417",
+        "category": "stacked",
+        "standard": "ISO/IEC 15438",
+        "aliases": [
+          "Truncated PDF417"
+        ],
+        "engineSymbology": "PDF417COMP",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "title": "Colunas de dados"
+            }
+          }
+        },
+        "samples": "NOVA 1234"
+      },
+      {
+        "id": "micropdf417",
+        "label": "MicroPDF417",
+        "category": "stacked",
+        "standard": "ISO/IEC 24728",
+        "engineSymbology": "MICROPDF417",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "title": "Colunas"
+            }
+          }
+        },
+        "samples": "NOVA 1234"
+      },
+      {
+        "id": "codablockf",
+        "label": "Codablock F",
+        "category": "stacked",
+        "standard": "AIM ISS Codablock F",
+        "engineSymbology": "CODABLOCKF",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "option-1": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 44,
+              "title": "Linhas"
+            }
+          }
+        },
+        "samples": "NOVA CODABLOCK F 123"
+      },
+      {
+        "id": "code16k",
+        "label": "Code 16K",
+        "category": "stacked",
+        "standard": "AIM USS-16K / EN 12323",
+        "engineSymbology": "CODE16K",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "NOVA16K"
+      },
+      {
+        "id": "code49",
+        "label": "Code 49",
+        "category": "stacked",
+        "standard": "AIM USS-49",
+        "engineSymbology": "CODE49",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "NOVA49"
+      },
+      {
+        "id": "dbar-stk",
+        "label": "GS1 DataBar Empilhado",
+        "category": "stacked",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS-14 Stacked"
+        ],
+        "engineSymbology": "DBAR_STK",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "0950110102091"
+      },
+      {
+        "id": "dbar-omnstk",
+        "label": "GS1 DataBar Empilhado Omni",
+        "category": "stacked",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS-14 Stacked Omnidirectional"
+        ],
+        "engineSymbology": "DBAR_OMNSTK",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "0950110102091"
+      },
+      {
+        "id": "dbar-expstk",
+        "label": "GS1 DataBar Expanded Empilhado",
+        "category": "stacked",
+        "standard": "ISO/IEC 24724",
+        "aliases": [
+          "RSS Expanded Stacked"
+        ],
+        "engineSymbology": "DBAR_EXPSTK",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            }
+          }
+        },
+        "samples": "(01)09501101020917(3103)000123"
+      },
+      {
+        "id": "gs1-128-cc",
+        "label": "GS1-128 Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "GS1_128_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)09501101020917",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "ean13-cc",
+        "label": "EAN-13 Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "EAN13_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "331234567890",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "ean8-cc",
+        "label": "EAN-8 Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "EAN8_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "1234567",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "upca-cc",
+        "label": "UPC-A Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "UPCA_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "01234567890",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "upce-cc",
+        "label": "UPC-E Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "UPCE_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "0123456",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-omni-cc",
+        "label": "GS1 DataBar Omni Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_OMN_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)03612345678904",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-ltd-cc",
+        "label": "GS1 DataBar Limited Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_LTD_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)03512345678907",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-exp-cc",
+        "label": "GS1 DataBar Expanded Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_EXP_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)09501101020917(3103)000123",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-stk-cc",
+        "label": "GS1 DataBar Empilhado Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_STK_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)03612345678904",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-omnstk-cc",
+        "label": "GS1 DataBar Empilhado Omni Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_OMNSTK_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)03612345678904",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
+      },
+      {
+        "id": "dbar-expstk-cc",
+        "label": "GS1 DataBar Expanded Empilhado Composite",
+        "category": "composite",
+        "standard": "ISO/IEC 24723",
+        "aliases": [
+          "CC-A",
+          "CC-B",
+          "CC-C",
+          "GS1 Composite"
+        ],
+        "engineSymbology": "DBAR_EXPSTK_CC",
+        "supportsCircular": false,
+        "supportsHrt": false,
+        "defaults": {
+          "quiet-zones": true,
+          "primary": "(01)09501101020917(3103)000123",
+          "gs1-parens": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quiet-zones": {
+              "type": "boolean",
+              "title": "Zona de silêncio"
+            },
+            "primary": {
+              "type": "string",
+              "title": "Parte linear (primary)"
+            },
+            "option-1": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "title": "Componente 2D (1=CC-A, 2=CC-B, 3=CC-C)"
+            },
+            "gs1-parens": {
+              "type": "boolean",
+              "title": "AIs GS1 entre parênteses"
+            }
+          }
+        },
+        "samples": "(99)1234-ABCD"
       }
     ]
   }

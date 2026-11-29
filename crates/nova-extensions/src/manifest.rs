@@ -112,6 +112,7 @@ pub struct SymbologyContribution {
     pub supports_hrt: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<Profile>,
+    /// Valor de amostra válido para a simbologia (canvas e testes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub samples: Option<String>,
     #[serde(default)]
@@ -135,6 +136,9 @@ impl SymbologyContribution {
             supports_circular: self.supports_circular,
             supports_hrt: self.supports_hrt,
             experimental: self.experimental,
+            input_schema: self.input_schema.clone(),
+            defaults: self.defaults.clone(),
+            sample: self.samples.clone(),
         }
     }
 }

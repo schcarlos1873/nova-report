@@ -1,8 +1,10 @@
 // Arrastar e soltar da árvore "Dados do Relatório" para o canvas.
 // O payload também fica em memória durante o arraste: `dragover` não pode ler `dataTransfer`
 // (necessário para o destaque do destino) e alguns WebViews descartam tipos MIME customizados.
-import { IMAGE_REF_PREFIX, type Band, type ElementType, type ReportDefinition, type ReportElement, type TableColumn } from '../../domain/types';
+import { IMAGE_REF_PREFIX, type Band, type ElementType, type ReportDefinition, type ReportElement, type SymbologyDescriptor, type TableColumn } from '../../domain/types';
 import { createElement } from '../../domain/factory';
+import { barcodeDefaults } from '../../state/barcodes';
+import { t } from '../../i18n';
 
 export interface DropPayload {
   elementType?: ElementType;
@@ -11,6 +13,8 @@ export interface DropPayload {
   format?: string;
   /** Nome de um recurso de `images`: vira um elemento imagem `image:<nome>`. */
   imageRef?: string;
+  /** Simbologia de uma extensão: vira um elemento barcode já configurado. */
+  barcode?: Pick<SymbologyDescriptor, 'extension' | 'id' | 'category' | 'supportsHrt'>;
   /** Rótulo para o destaque durante o arraste. */
   label?: string;
   field?: string;
@@ -116,7 +120,7 @@ export function resolveFieldDrop(
             footer: numeric ? `SUM("${field}")` : undefined,
           },
         },
-        hint: `Nova coluna “${caption}” em ${table.id}`,
+        hint: t('dnd.newColumn', { caption, table: table.id }),
       };
     }
   }
@@ -148,12 +152,12 @@ export function resolveFieldDrop(
       if (withCaption && detail) {
         inserts.push({ bandId: detail.id, element: valueEl({ y: 0 } as Partial<ReportElement>) });
       }
-      return { inserts, hint: withCaption ? `Rótulo “${caption}” + valor no detalhe` : `Rótulo “${caption}”` };
+      return { inserts, hint: withCaption ? t('dnd.captionPlusValue', { caption }) : t('dnd.caption', { caption }) };
     }
     case 'groupHeader': {
       const el = valueEl();
       el.style = { ...el.style, bold: true };
-      return { inserts: [{ bandId: band.id, element: el }], hint: `Valor {${field}} do grupo` };
+      return { inserts: [{ bandId: band.id, element: el }], hint: t('dnd.groupValue', { field }) };
     }
     case 'detail': {
       const inserts = [{ bandId: band.id, element: valueEl() }];
@@ -161,18 +165,18 @@ export function resolveFieldDrop(
         inserts.push({ bandId: pageHeader.id, element: captionEl(Math.max(0, pageHeader.height - 6)) });
       }
       const bindDetail = !band.dataSource && query ? { bandId: band.id, query } : undefined;
-      return { inserts, bindDetail, hint: withCaption ? `Valor {${field}} + rótulo no cabeçalho de página` : `Valor {${field}}` };
+      return { inserts, bindDetail, hint: withCaption ? t('dnd.valuePlusCaption', { field }) : t('dnd.value', { field }) };
     }
     case 'groupFooter':
     case 'reportFooter':
       if (numeric) {
         const el = valueEl({ expression: `SUM("${field}")`, format: defaultFormat('f64') } as Partial<ReportElement>);
         el.style = { ...el.style, bold: true };
-        return { inserts: [{ bandId: band.id, element: el }], hint: `Total SUM("${field}")` };
+        return { inserts: [{ bandId: band.id, element: el }], hint: t('dnd.total', { field }) };
       }
-      return { inserts: [{ bandId: band.id, element: valueEl() }], hint: `Valor {${field}}` };
+      return { inserts: [{ bandId: band.id, element: valueEl() }], hint: t('dnd.value', { field }) };
     default:
-      return { inserts: [{ bandId: band.id, element: valueEl() }], hint: `Valor {${field}}` };
+      return { inserts: [{ bandId: band.id, element: valueEl() }], hint: t('dnd.value', { field }) };
   }
 }
 
@@ -193,6 +197,11 @@ export function elementForPayload(report: ReportDefinition, p: DropPayload, x: n
       height: 15,
       source: `${IMAGE_REF_PREFIX}${p.imageRef}`,
     } as Partial<ReportElement>);
+  }
+  if (p.barcode) {
+    const extra = barcodeDefaults(p.barcode);
+    const width = extra.width ?? 50;
+    return createElement(report, 'barcode', Math.max(0, Math.min(x, widthMm - width)), y, extra);
   }
   return p.elementType ? createElement(report, p.elementType, x, y) : undefined;
 }

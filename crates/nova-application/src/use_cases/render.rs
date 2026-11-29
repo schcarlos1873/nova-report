@@ -74,6 +74,19 @@ struct CacheEntry {
     data: DataContext,
 }
 
+/// Resultado de [`RenderService::barcode_preview`].
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BarcodePreview {
+    pub svg: String,
+    /// Erros de codificação e avisos de geometria (sem o prefixo do id).
+    pub warnings: Vec<String>,
+    /// `false` = o símbolo não foi gerado (placeholder no SVG).
+    pub valid: bool,
+    /// `true` = valor de amostra (o elemento usa expressão).
+    pub sample: bool,
+}
+
 #[derive(Clone)]
 pub struct RenderService {
     gateway: Arc<dyn ConnectorGateway>,
@@ -92,6 +105,71 @@ impl RenderService {
     pub fn with_barcodes(mut self, encoder: Arc<dyn nova_domain::ports::BarcodeEncoder>) -> Self {
         self.barcodes = Some(encoder);
         self
+    }
+
+    /// SVG de um único barcode, pela mesma engine do PDF (canvas do designer, RF-BC-EL-06).
+    /// Valores de expressão usam `sample` (o valor real só existe no preview). Erros de
+    /// codificação voltam como placeholder no SVG e como avisos.
+    pub async fn barcode_preview(
+        &self,
+        element: nova_domain::report::ReportElement,
+        sample: Option<String>,
+    ) -> AppResult<BarcodePreview> {
+        use nova_domain::report::{ElementKind, ReportDefinition, ValueKind};
+        let mut el = element;
+        let ElementKind::Barcode(spec) = &mut el.kind else {
+            return Err(AppError::Invalid("o elemento não é um código de barras".into()));
+        };
+        let is_sample = spec.value_kind == ValueKind::Expression;
+        if is_sample {
+            spec.value_kind = ValueKind::Text;
+            spec.value = sample.filter(|s| !s.is_empty()).unwrap_or_else(|| "0123456789".into());
+            if spec.hrt.text.is_some() {
+                spec.hrt.text = None; // a expressão do texto alternativo não tem dados no design
+            }
+        }
+        let (w, h) = (el.width.max(1.0), el.height.max(1.0));
+        el.x = 0.0;
+        el.y = 0.0;
+        el.visible = None;
+        let def = serde_json::json!({
+            // a orientação decide quem é largura e quem é altura do papel personalizado:
+            // sem ela, um elemento mais largo que alto virava uma página em pé (barras distorcidas)
+            "meta": { "title": "barcode", "paperSize": "Custom", "customSize": { "width": w, "height": h },
+                      "orientation": if w > h { "landscape" } else { "portrait" },
+                      "margins": { "top": 0, "bottom": 0, "left": 0, "right": 0 } },
+            "bands": [ { "type": "reportHeader", "height": h, "elements": [ el ] } ]
+        });
+        let def = ReportDefinition::from_json(&def.to_string())?;
+        let compiler = self.compiler.clone();
+        let barcodes = self.barcodes.clone();
+        tokio::task::spawn_blocking(move || -> AppResult<BarcodePreview> {
+            let data = nova_engine::data::DataContext::default();
+            let p = ReportProcessor::new(&def, &data, None);
+            let rendered = match barcodes {
+                Some(b) => p.with_barcodes(b).process()?,
+                None => p.process()?,
+            };
+            let warnings: Vec<String> = rendered
+                .warnings
+                .iter()
+                .map(|w| w.split_once(": ").map_or(w.as_str(), |(_, m)| m).to_string())
+                .collect();
+            let placeholder = rendered
+                .flow_bands
+                .first()
+                .and_then(|b| b.elements.first())
+                .is_some_and(|e| matches!(e, nova_engine::render::RenderedElement::Placeholder { .. }));
+            let compiled = compiler.compile(&rendered)?;
+            Ok(BarcodePreview {
+                svg: compiled.page_svg(0).unwrap_or_default(),
+                warnings,
+                valid: !placeholder,
+                sample: is_sample,
+            })
+        })
+        .await
+        .map_err(|e| AppError::Join(e.to_string()))?
     }
 
     pub fn compiler(&self) -> &ReportCompiler {

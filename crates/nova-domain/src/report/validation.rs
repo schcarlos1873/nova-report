@@ -22,7 +22,14 @@ pub struct ValidationIssue {
     pub severity: Severity,
     /// Caminho lógico do problema (ex.: `bands[detail_1].elements[txt_1]`).
     pub path: String,
+    /// Mensagem em pt-BR (CLI e fallback da interface).
     pub message: String,
+    /// Código estável para tradução na interface (`issue.<code>` no frontend).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// Parâmetros da mensagem traduzida.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub params: std::collections::BTreeMap<String, String>,
 }
 
 impl std::fmt::Display for ValidationIssue {
@@ -34,12 +41,21 @@ impl std::fmt::Display for ValidationIssue {
 struct Issues(Vec<ValidationIssue>);
 
 impl Issues {
-    fn error(&mut self, path: impl Into<String>, msg: impl Into<String>) {
-        self.0.push(ValidationIssue { severity: Severity::Error, path: path.into(), message: msg.into() });
+    fn error_c(&mut self, code: &'static str, params: Vec<(&str, String)>, path: impl Into<String>, msg: impl Into<String>) {
+        self.push_c(Severity::Error, code, params, path.into(), msg.into());
     }
-    fn warn(&mut self, path: impl Into<String>, msg: impl Into<String>) {
-        self.0.push(ValidationIssue { severity: Severity::Warning, path: path.into(), message: msg.into() });
+    fn warn_c(&mut self, code: &'static str, params: Vec<(&str, String)>, path: impl Into<String>, msg: impl Into<String>) {
+        self.push_c(Severity::Warning, code, params, path.into(), msg.into());
     }
+    fn push_c(&mut self, severity: Severity, code: &'static str, params: Vec<(&str, String)>, path: String, message: String) {
+        let params = params.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        self.0.push(ValidationIssue { severity, path, message, code: Some(code.to_string()), params });
+    }
+}
+
+/// Nome serializado do tipo de banda (`reportHeader`...), usado como parâmetro traduzível.
+fn band_key(bt: super::BandType) -> String {
+    serde_json::to_value(bt).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default()
 }
 
 pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
@@ -47,10 +63,15 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     let geo = def.page_geometry();
 
     if def.meta.title.trim().is_empty() {
-        issues.warn("meta.title", "o relatório não possui título");
+        issues.warn_c("noTitle", vec![], "meta.title", "o relatório não possui título");
+    }
+    if let Some(l) = &def.meta.locale {
+        if !matches!(l.to_ascii_lowercase().replace('_', "-").as_str(), "pt-br" | "pt" | "en-us" | "en" | "es-es" | "es") {
+            issues.warn_c("unknownLocale", vec![("locale", l.clone())], "meta.locale", format!("idioma '{l}' não suportado: será usado pt-BR"));
+        }
     }
     if geo.printable_width() <= 0.0 || geo.printable_height() <= 0.0 {
-        issues.error("meta.margins", "as margens não deixam área útil na página");
+        issues.error_c("noPrintableArea", vec![], "meta.margins", "as margens não deixam área útil na página");
     }
 
     // ---- fontes de dados / queries
@@ -59,41 +80,41 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     let mut ds_ids = HashSet::new();
     for ds in &def.data_sources {
         if !ds_ids.insert(ds.id.as_str()) {
-            issues.error(format!("dataSources[{}]", ds.id), "id de fonte de dados duplicado");
+            issues.error_c("duplicateDataSource", vec![("id", ds.id.to_string())], format!("dataSources[{}]", ds.id), "id de fonte de dados duplicado");
         }
         if ds.connection_ref.is_none()
             && ds.connection_string_ref.is_none()
             && !ds.options.contains_key("path")
             && !ds.options.contains_key("url")
         {
-            issues.warn(
+            issues.warn_c("dataSourceNoConnection", vec![], 
                 format!("dataSources[{}]", ds.id),
                 "fonte de dados sem connectionRef, connectionStringRef ou options.path/url",
             );
         }
         for q in &ds.queries {
             if !query_names.insert(q.name.as_str()) {
-                issues.error(format!("dataSources[{}].queries[{}]", ds.id, q.name), "nome de query duplicado");
+                issues.error_c("duplicateQuery", vec![("name", q.name.to_string())], format!("dataSources[{}].queries[{}]", ds.id, q.name), "nome de query duplicado");
             }
             let qpath = format!("dataSources[{}].queries[{}]", ds.id, q.name);
             if q.is_procedure() {
                 if q.procedure.as_deref().unwrap_or("").trim().is_empty() {
-                    issues.error(&qpath, "informe o nome da stored procedure");
+                    issues.error_c("procNameRequired", vec![], &qpath, "informe o nome da stored procedure");
                 } else if q.effective_sql(ds.provider).is_none() {
-                    issues.error(&qpath, format!("o provider {} não suporta stored procedures", ds.provider.id()));
+                    issues.error_c("procUnsupported", vec![("provider", ds.provider.id().to_string())], &qpath, format!("o provider {} não suporta stored procedures", ds.provider.id()));
                 }
                 for p in &q.procedure_params {
                     if p.name.trim().is_empty() {
-                        issues.error(&qpath, "parâmetro da procedure sem nome");
+                        issues.error_c("procParamNoName", vec![], &qpath, "parâmetro da procedure sem nome");
                     }
                 }
             } else if q.sql.trim().is_empty() {
-                issues.error(&qpath, "query vazia");
+                issues.error_c("emptyQuery", vec![], &qpath, "query vazia");
             }
             if ds.provider.is_sql() {
                 for p in sql::named_parameters(&q.parameter_text()) {
                     if !declared_params.contains(p.as_str()) {
-                        issues.error(
+                        issues.error_c("undeclaredQueryParam", vec![("param", p.to_string())], 
                             format!("dataSources[{}].queries[{}]", ds.id, q.name),
                             format!("parâmetro ':{p}' usado na query mas não declarado"),
                         );
@@ -107,47 +128,47 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     let mut seen_params = HashSet::new();
     for p in &def.parameters {
         if !seen_params.insert(p.name.as_str()) {
-            issues.error(format!("parameters[{}]", p.name), "parâmetro duplicado");
+            issues.error_c("duplicateParameter", vec![("name", p.name.to_string())], format!("parameters[{}]", p.name), "parâmetro duplicado");
         }
         if !p.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || p.name.is_empty() {
-            issues.error(format!("parameters[{}]", p.name), "nome deve conter apenas letras, números e _");
+            issues.error_c("invalidParameterName", vec![], format!("parameters[{}]", p.name), "nome deve conter apenas letras, números e _");
         }
         let path = format!("parameters[{}]", p.name);
         if p.multi_value && p.param_type == ParamType::Bool {
-            issues.error(&path, "parâmetro booleano não pode ter vários valores");
+            issues.error_c("boolMultiValue", vec![], &path, "parâmetro booleano não pode ter vários valores");
         }
         for d in &p.depends_on {
             if d == &p.name {
-                issues.error(&path, "um parâmetro não pode depender de si mesmo");
+                issues.error_c("selfDependency", vec![], &path, "um parâmetro não pode depender de si mesmo");
             } else if !declared_params.contains(d.as_str()) {
-                issues.error(&path, format!("dependsOn: parâmetro '{d}' não declarado"));
+                issues.error_c("undeclaredDependency", vec![("name", d.to_string())], &path, format!("dependsOn: parâmetro '{d}' não declarado"));
             }
         }
         if let Some(av) = &p.available_values {
             match def.find_query(&av.query) {
-                None => issues.error(&path, format!("availableValues: query '{}' não existe", av.query)),
+                None => issues.error_c("valuesQueryMissing", vec![("query", av.query.to_string())], &path, format!("availableValues: query '{}' não existe", av.query)),
                 Some((ds, q)) => {
                     if av.value_field.trim().is_empty() {
-                        issues.error(&path, "availableValues: informe o campo de valor");
+                        issues.error_c("valuesFieldRequired", vec![], &path, "availableValues: informe o campo de valor");
                     }
                     if ds.provider.is_sql() {
                         // a lista só é recarregada quando um parâmetro de `dependsOn` muda
                         for used in sql::named_parameters(&q.parameter_text()) {
                             if used == p.name {
-                                issues.error(&path, format!("a query de valores '{}' usa o próprio parâmetro", q.name));
+                                issues.error_c("valuesQueryUsesSelf", vec![("query", q.name.to_string())], &path, format!("a query de valores '{}' usa o próprio parâmetro", q.name));
                             } else if !p.depends_on.iter().any(|d| d == &used) {
-                                issues.warn(&path, format!("a query '{}' usa ':{used}', mas '{used}' não está em dependsOn", q.name));
+                                issues.warn_c("valuesQueryMissingDependency", vec![("query", q.name.to_string()), ("param", used.to_string())], &path, format!("a query '{}' usa ':{used}', mas '{used}' não está em dependsOn", q.name));
                             }
                         }
                     }
                 }
             }
         } else if !p.depends_on.is_empty() {
-            issues.warn(&path, "dependsOn só tem efeito com availableValues");
+            issues.warn_c("dependsOnWithoutValues", vec![], &path, "dependsOn só tem efeito com availableValues");
         }
     }
     if let Some(cycle) = dependency_cycle(&def.parameters) {
-        issues.error("parameters", format!("dependência circular entre parâmetros: {}", cycle.join(" → ")));
+        issues.error_c("circularDependency", vec![("cycle", cycle.join(" → "))], "parameters", format!("dependência circular entre parâmetros: {}", cycle.join(" → ")));
     }
 
     // ---- imagens
@@ -155,20 +176,20 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     for img in &def.images {
         let path = format!("images[{}]", img.name);
         if img.name.trim().is_empty() {
-            issues.error(&path, "imagem sem nome");
+            issues.error_c("imageNoName", vec![], &path, "imagem sem nome");
         } else if !image_names.insert(img.name.as_str()) {
-            issues.error(&path, "nome de imagem duplicado");
+            issues.error_c("duplicateImage", vec![], &path, "nome de imagem duplicado");
         }
         match img.kind {
             ImageKind::Database => match (&img.query, &img.field) {
-                (Some(q), _) if !query_names.contains(q.as_str()) => issues.error(&path, format!("query '{q}' não existe")),
+                (Some(q), _) if !query_names.contains(q.as_str()) => issues.error_c("queryMissing", vec![("query", q.to_string())], &path, format!("query '{q}' não existe")),
                 (Some(_), Some(f)) if !f.trim().is_empty() => {}
-                _ => issues.error(&path, "informe a query e o campo da imagem"),
+                _ => issues.error_c("imageQueryFieldRequired", vec![], &path, "informe a query e o campo da imagem"),
             },
-            _ if img.value.trim().is_empty() => issues.warn(&path, "imagem sem origem"),
-            ImageKind::Embedded if !img.value.starts_with("data:") => issues.error(&path, "imagem embutida deve ser uma data URI"),
+            _ if img.value.trim().is_empty() => issues.warn_c("imageNoSource", vec![], &path, "imagem sem origem"),
+            ImageKind::Embedded if !img.value.starts_with("data:") => issues.error_c("embeddedNotDataUri", vec![], &path, "imagem embutida deve ser uma data URI"),
             ImageKind::Url if !(img.value.starts_with("http://") || img.value.starts_with("https://")) => {
-                issues.error(&path, "URL deve começar com http:// ou https://")
+                issues.error_c("urlScheme", vec![], &path, "URL deve começar com http:// ou https://")
             }
             _ => {}
         }
@@ -177,10 +198,10 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     // ---- grupos
     let group_names: HashSet<&str> = def.groups.iter().map(|g| g.name.as_str()).collect();
     if group_names.len() != def.groups.len() {
-        issues.error("groups", "nomes de grupo duplicados");
+        issues.error_c("duplicateGroups", vec![], "groups", "nomes de grupo duplicados");
     }
     if !def.groups.is_empty() && def.band(BandType::Detail).is_none() {
-        issues.error("groups", "grupos exigem uma banda de detalhe");
+        issues.error_c("groupsNeedDetail", vec![], "groups", "grupos exigem uma banda de detalhe");
     }
 
     // ---- bandas e elementos
@@ -188,17 +209,17 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
     let mut element_ids = HashSet::new();
     for bt in BandType::ALL.into_iter().filter(|b| b.is_singleton()) {
         if def.bands.iter().filter(|b| b.band_type == bt).count() > 1 {
-            issues.error("bands", format!("a banda {bt:?} só pode existir uma vez"));
+            issues.error_c("bandOnlyOnce", vec![("band", band_key(bt))], "bands", format!("a banda {bt:?} só pode existir uma vez"));
         }
     }
     let mut header_space = 0.0;
     for band in &def.bands {
         let bpath = format!("bands[{}]", band.id);
         if !band_ids.insert(band.id.as_str()) {
-            issues.error(&bpath, "id de banda duplicado");
+            issues.error_c("duplicateBandId", vec![], &bpath, "id de banda duplicado");
         }
         if band.height <= 0.0 {
-            issues.error(&bpath, "altura da banda deve ser positiva");
+            issues.error_c("bandHeightPositive", vec![], &bpath, "altura da banda deve ser positiva");
         }
         if matches!(band.band_type, BandType::PageHeader | BandType::PageFooter) {
             header_space += band.height;
@@ -206,67 +227,67 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
         if band.band_type.is_group_band() {
             match &band.group {
                 Some(g) if group_names.contains(g.as_str()) => {}
-                Some(g) => issues.error(&bpath, format!("grupo '{g}' não existe")),
-                None => issues.error(&bpath, "banda de grupo sem grupo associado"),
+                Some(g) => issues.error_c("groupMissing", vec![("name", g.to_string())], &bpath, format!("grupo '{g}' não existe")),
+                None => issues.error_c("groupBandWithoutGroup", vec![], &bpath, "banda de grupo sem grupo associado"),
             }
         }
         if let Some(q) = &band.data_source {
             if !query_names.contains(q.as_str()) {
-                issues.error(&bpath, format!("query '{q}' não existe"));
+                issues.error_c("queryMissing", vec![("query", q.to_string())], &bpath, format!("query '{q}' não existe"));
             }
         } else if band.band_type == BandType::Detail && query_names.len() > 1 {
-            issues.error(&bpath, "banda de detalhe precisa de dataSource quando há várias queries");
+            issues.error_c("detailNeedsDataSource", vec![], &bpath, "banda de detalhe precisa de dataSource quando há várias queries");
         }
 
         for el in &band.elements {
             let epath = format!("{bpath}.elements[{}]", el.id);
             if el.id.trim().is_empty() {
-                issues.error(&epath, "elemento sem id");
+                issues.error_c("elementNoId", vec![], &epath, "elemento sem id");
             } else if !element_ids.insert(el.id.as_str()) {
-                issues.error(&epath, "id de elemento duplicado");
+                issues.error_c("duplicateElementId", vec![], &epath, "id de elemento duplicado");
             }
             if el.width < 0.0 || el.height < 0.0 {
-                issues.error(&epath, "dimensões negativas");
+                issues.error_c("negativeSize", vec![], &epath, "dimensões negativas");
             }
             if el.x < -TOLERANCE_MM || el.y < -TOLERANCE_MM {
-                issues.warn(&epath, "elemento posicionado fora da banda (coordenada negativa)");
+                issues.warn_c("elementOutsideBand", vec![], &epath, "elemento posicionado fora da banda (coordenada negativa)");
             }
             if el.x + el.width > geo.printable_width() + TOLERANCE_MM {
-                issues.warn(&epath, "elemento ultrapassa a largura útil da página");
+                issues.warn_c("elementExceedsWidth", vec![], &epath, "elemento ultrapassa a largura útil da página");
             }
             if el.y + el.height > band.height + TOLERANCE_MM && !el.kind.is_data_region() {
-                issues.warn(&epath, "elemento ultrapassa a altura da banda");
+                issues.warn_c("elementExceedsBandHeight", vec![], &epath, "elemento ultrapassa a altura da banda");
             }
             match &el.kind {
                 ElementKind::Expression { expression, .. } if expression.trim().is_empty() => {
-                    issues.error(&epath, "expressão vazia");
+                    issues.error_c("emptyExpression", vec![], &epath, "expressão vazia");
                 }
                 ElementKind::Image { source, .. } if source.trim().is_empty() => {
-                    issues.warn(&epath, "imagem sem origem");
+                    issues.warn_c("imageNoSource", vec![], &epath, "imagem sem origem");
                 }
                 ElementKind::Image { source, .. } => {
                     if let Some(name) = image_ref(source) {
                         if !image_names.contains(name) {
-                            issues.error(&epath, format!("imagem '{name}' não existe em images"));
+                            issues.error_c("imageResourceMissing", vec![("name", name.to_string())], &epath, format!("imagem '{name}' não existe em images"));
                         }
                     }
                 }
                 ElementKind::Table(t) => {
                     if !query_names.contains(t.data_source.as_str()) {
-                        issues.error(&epath, format!("query '{}' da tabela não existe", t.data_source));
+                        issues.error_c("tableQueryMissing", vec![("query", t.data_source.to_string())], &epath, format!("query '{}' da tabela não existe", t.data_source));
                     }
                     if t.columns.is_empty() {
-                        issues.error(&epath, "tabela sem colunas");
+                        issues.error_c("tableNoColumns", vec![], &epath, "tabela sem colunas");
                     }
                     let total: f64 = t.columns.iter().map(|c| c.width).sum();
                     if total > geo.printable_width() + TOLERANCE_MM {
-                        issues.warn(&epath, "soma das larguras das colunas excede a largura útil");
+                        issues.warn_c("tableColumnsExceedWidth", vec![], &epath, "soma das larguras das colunas excede a largura útil");
                     }
                 }
                 ElementKind::Matrix(m) => validate_matrix(m, &epath, &query_names, geo.printable_width(), &mut issues),
                 ElementKind::Barcode(b) => {
-                    for (is_error, msg) in b.structural_issues() {
-                        if is_error { issues.error(&epath, msg) } else { issues.warn(&epath, msg) }
+                    for (is_error, code, params, msg) in b.structural_issues_coded() {
+                        if is_error { issues.error_c(code, params, &epath, msg) } else { issues.warn_c(code, params, &epath, msg) }
                     }
                 }
                 _ => {}
@@ -274,7 +295,7 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
         }
     }
     if header_space >= geo.printable_height() {
-        issues.error("bands", "cabeçalho + rodapé de página não deixam espaço para o conteúdo");
+        issues.error_c("noContentSpace", vec![], "bands", "cabeçalho + rodapé de página não deixam espaço para o conteúdo");
     }
 
     issues.0
@@ -316,36 +337,36 @@ fn dependency_cycle(params: &[crate::report::ParameterDef]) -> Option<Vec<String
 
 fn validate_matrix(m: &super::MatrixSpec, path: &str, queries: &HashSet<&str>, printable: f64, issues: &mut Issues) {
     if m.data_source.trim().is_empty() {
-        issues.error(path, "matriz sem query (dataSource)");
+        issues.error_c("matrixNoQuery", vec![], path, "matriz sem query (dataSource)");
     } else if !queries.contains(m.data_source.as_str()) {
-        issues.error(path, format!("query '{}' da matriz não existe", m.data_source));
+        issues.error_c("matrixQueryMissing", vec![("query", m.data_source.to_string())], path, format!("query '{}' da matriz não existe", m.data_source));
     }
     if m.values.is_empty() {
-        issues.error(path, "matriz sem valores (medidas)");
+        issues.error_c("matrixNoValues", vec![], path, "matriz sem valores (medidas)");
     }
     if m.row_groups.is_empty() && m.column_groups.is_empty() {
-        issues.warn(path, "matriz sem grupos de linha nem de coluna: exibirá apenas o total geral");
+        issues.warn_c("matrixNoGroups", vec![], path, "matriz sem grupos de linha nem de coluna: exibirá apenas o total geral");
     }
     let mut names = HashSet::new();
     for g in m.row_groups.iter().chain(&m.column_groups) {
         if g.name.trim().is_empty() {
-            issues.error(path, "grupo da matriz sem nome");
+            issues.error_c("matrixGroupNoName", vec![], path, "grupo da matriz sem nome");
         } else if !names.insert(g.name.as_str()) {
-            issues.error(path, format!("grupo '{}' duplicado na matriz", g.name));
+            issues.error_c("matrixDuplicateGroup", vec![("name", g.name.to_string())], path, format!("grupo '{}' duplicado na matriz", g.name));
         }
     }
     for (p, expr) in m.expressions() {
         if expr.trim().is_empty() {
-            issues.error(format!("{path}.{p}"), "expressão vazia");
+            issues.error_c("emptyExpression", vec![], format!("{path}.{p}"), "expressão vazia");
         }
     }
     if m.row_header_width <= 0.0 || m.values.iter().any(|v| v.width <= 0.0) {
-        issues.error(path, "larguras da matriz devem ser positivas");
+        issues.error_c("matrixWidthsPositive", vec![], path, "larguras da matriz devem ser positivas");
     }
     if m.max_columns == 0 {
-        issues.error(path, "maxColumns deve ser maior que zero");
+        issues.error_c("matrixMaxColumns", vec![], path, "maxColumns deve ser maior que zero");
     }
     if m.static_width() > printable + TOLERANCE_MM {
-        issues.warn(path, "a matriz excede a largura útil mesmo sem colunas dinâmicas");
+        issues.warn_c("matrixExceedsWidth", vec![], path, "a matriz excede a largura útil mesmo sem colunas dinâmicas");
     }
 }

@@ -3,6 +3,7 @@ import type { ProcedureParam } from '../../../domain/types';
 import { Modal } from '../../../components/ui';
 import { useReport } from '../../../state/reportStore';
 import { DialogFooter } from './DialogFooter';
+import { t } from '../../../i18n';
 
 /** "Definir Parâmetros da Procedure": Ok salva e fecha, Cancelar fecha sem salvar. */
 export function ProcParamsDialog({ initial, onSave, onClose }: { initial: ProcedureParam[]; onSave: (p: ProcedureParam[]) => void; onClose: () => void }) {
@@ -10,7 +11,7 @@ export function ProcParamsDialog({ initial, onSave, onClose }: { initial: Proced
   const [rows, setRows] = useState<ProcedureParam[]>(() => (initial.length ? structuredClone(initial) : [{ name: '@param1', value: '', passNull: false }]));
   const set = (i: number, x: Partial<ProcedureParam>) => setRows((r) => r.map((row, k) => (k === i ? { ...row, ...x } : row)));
   const names = rows.map((r) => r.name.trim().replace(/^@/, '').toLowerCase());
-  const error = names.some((n) => !n) ? 'Todo parâmetro precisa de nome' : new Set(names).size !== names.length ? 'Nomes de parâmetro repetidos' : undefined;
+  const error = names.some((n) => !n) ? t('dlg.proc.needName') : new Set(names).size !== names.length ? t('dlg.proc.duplicate') : undefined;
 
   const ok = () => {
     onSave(rows.map((r) => ({ name: r.name.trim().startsWith('@') ? r.name.trim() : `@${r.name.trim()}`, value: r.value.trim(), passNull: r.passNull || undefined })));
@@ -18,32 +19,32 @@ export function ProcParamsDialog({ initial, onSave, onClose }: { initial: Proced
   };
 
   return (
-    <Modal title="Definir Parâmetros da Procedure" wide onClose={onClose} footer={<DialogFooter error={error} onOk={ok} onCancel={onClose} />}>
+    <Modal title={t('dlg.proc.title')} wide onClose={onClose} footer={<DialogFooter error={error} onOk={ok} onCancel={onClose} />}>
       <datalist id="report-params">
         {params.map((p) => <option key={p.name} value={`:${p.name}`}>{p.label}</option>)}
       </datalist>
       <table className="data-grid proc-params">
         <thead>
           <tr>
-            <th>Nome Parâmetro</th>
-            <th>Valor Parâmetro<small>:parametro do relatório ou literal</small></th>
-            <th>Passar Valor Nulo</th>
-            <th aria-label="Ações" />
+            <th>{t('dlg.proc.name')}</th>
+            <th>{t('dlg.proc.value')}<small>{t('dlg.proc.valueHint')}</small></th>
+            <th>{t('dlg.proc.null')}</th>
+            <th aria-label={t('dlg.proc.actions')} />
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td><input className="mono" value={r.name} placeholder="@param" aria-label="Nome do parâmetro" onChange={(e) => set(i, { name: e.target.value })} /></td>
+              <td><input className="mono" value={r.name} placeholder="@param" aria-label={t('dlg.proc.nameAria')} onChange={(e) => set(i, { name: e.target.value })} /></td>
               <td>
-                <input className="mono" list="report-params" value={r.value} disabled={r.passNull} placeholder=":param" aria-label="Valor do parâmetro"
+                <input className="mono" list="report-params" value={r.value} disabled={r.passNull} placeholder=":param" aria-label={t('dlg.proc.valueAria')}
                   onChange={(e) => set(i, { value: e.target.value })} />
               </td>
               <td className="center-cell">
-                <input type="checkbox" checked={!!r.passNull} aria-label="Passar valor nulo" onChange={(e) => set(i, { passNull: e.target.checked })} />
+                <input type="checkbox" checked={!!r.passNull} aria-label={t('dlg.proc.nullAria')} onChange={(e) => set(i, { passNull: e.target.checked })} />
               </td>
               <td className="center-cell">
-                <button className="icon-btn" title="Remover linha" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>×</button>
+                <button className="icon-btn" title={t('dlg.proc.removeRow')} onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>×</button>
               </td>
             </tr>
           ))}
@@ -60,7 +61,7 @@ export function ProcParamsDialog({ initial, onSave, onClose }: { initial: Proced
         {params.length > 0 && (
           <button
             className="link"
-            title="Uma linha @nome = :nome para cada parâmetro do relatório ainda não mapeado"
+            title={t('dlg.proc.autoTip')}
             onClick={() =>
               setRows((r) => [
                 ...r.filter((x) => x.value.trim() || x.name !== '@param1'),

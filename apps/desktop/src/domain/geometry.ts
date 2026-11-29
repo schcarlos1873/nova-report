@@ -1,4 +1,5 @@
 import type { Band, BandType, ReportDefinition } from './types';
+import { t, type MessageKey } from '../i18n';
 
 /** DPI de referência da tela (CSS px). 1 mm = DPI / 25.4 px no zoom 100%. */
 export const SCREEN_DPI = 96;
@@ -32,15 +33,6 @@ export function printableWidth(report: ReportDefinition): number {
   return width - report.meta.margins.left - report.meta.margins.right;
 }
 
-export const BAND_LABELS: Record<BandType, string> = {
-  reportHeader: 'Cabeçalho do relatório',
-  pageHeader: 'Cabeçalho de página',
-  groupHeader: 'Cabeçalho de grupo',
-  detail: 'Detalhe',
-  groupFooter: 'Rodapé de grupo',
-  pageFooter: 'Rodapé de página',
-  reportFooter: 'Rodapé do relatório',
-};
 
 export const BAND_COLORS: Record<BandType, string> = {
   reportHeader: '#7C3AED',
@@ -53,7 +45,7 @@ export const BAND_COLORS: Record<BandType, string> = {
 };
 
 export function bandTitle(b: Band): string {
-  const base = BAND_LABELS[b.type];
+  const base = t(`band.${b.type}` as MessageKey);
   if (b.group) return `${base}: ${b.group}`;
   if (b.dataSource) return `${base} — ${b.dataSource}`;
   return base;

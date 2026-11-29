@@ -53,7 +53,7 @@ impl DocumentService {
         let engine = FormulaEngine::new(&std::collections::HashMap::<String, ParamValue>::new(), "");
         let mut check = |path: String, expr: &str| {
             if let Err(e) = engine.check(expr) {
-                issues.push(ValidationIssue { severity: Severity::Error, path, message: e.to_string() });
+                issues.push(ValidationIssue { severity: Severity::Error, path, message: e.to_string(), code: None, params: Default::default() });
             }
         };
         for g in &def.groups {
@@ -113,6 +113,8 @@ impl DocumentService {
                     severity: Severity::Warning,
                     path: path.clone(),
                     message: format!("simbologia `{}` da extensão `{}` indisponível: será exibido um placeholder", sym.id, sym.extension),
+                    code: Some("barcodeUnavailable".into()),
+                    params: [("id".to_string(), sym.id.clone()), ("extension".to_string(), sym.extension.clone())].into(),
                 });
                 continue;
             }
@@ -127,7 +129,13 @@ impl DocumentService {
             };
             if let Err(e) = encoder.encode(&req) {
                 let severity = if e.code == EncodeErrorCode::ExtensionUnavailable { Severity::Warning } else { Severity::Error };
-                out.push(ValidationIssue { severity, path: format!("{path}.value"), message: e.to_string() });
+                out.push(ValidationIssue {
+                    severity,
+                    path: format!("{path}.value"),
+                    message: e.to_string(),
+                    code: Some("barcodeEncode".into()),
+                    params: [("code".to_string(), e.code.as_str().to_string()), ("message".to_string(), e.message.clone())].into(),
+                });
             }
         }
         out

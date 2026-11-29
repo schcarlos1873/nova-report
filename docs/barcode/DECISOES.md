@@ -45,6 +45,8 @@ Nenhuma pendência do SRS. P5 a P8 da pesquisa foram resolvidas como D-07, D-06,
 | T-07 | 2026-11-28 | 5 | Combustível padrão 1,2·10¹⁰ (substitui T-03) | Medido: QR versão 40-L com 4.000 caracteres ≈ 1,03·10⁹; ≥ 10× de folga (RNF-BC-SEG-02) |
 | T-08 | 2026-11-28 | 5 | Barras 1D ocupam a altura da caixa menos o HRT; largura pelo X (mm) exato | Comportamento usual de designers de etiqueta; o `height` do Zint é ignorado no layout |
 | T-09 | 2026-11-28 | 5 | Valores fora de faixa que o Zint 2.16 ignora (ex.: QR `option-1: 9`) geram símbolo válido sem aviso | Comportamento do motor; a validação pelo `inputSchema` entra na fase 6 |
+| T-10 | 2026-11-28 | 6 | Code 39 e Code 39 Full ASCII expostos na extensão Zint (sem recompilar o WASM). O Zint converte minúsculas para maiúsculas no Code 39 e mostra `*…*` no HRT | Pedido do usuário; comportamento do motor documentado em teste (`zint::code39_character_sets`) |
+| T-11 | 2026-11-28 | 7 | Catálogo completo do SRS §6 suportado pelo Zint (59 simbologias) declarado em `tools/zint-wasm/manifest.py`, sem recompilar o WASM. `samples` do manifesto passa a ser o valor de amostra (canvas e testes). Fora: Anker, NEC, COOP, Code 93i e iQR (D-07), postais (D-06) e Tri-Optic (perfil com validação de formato ainda não implementado) | Pedido do usuário; teste `zint::every_declared_symbology_encodes_its_sample` (DEC para as 21 que o rxing lê; DIF contra a BWIPP pendente na fase 8) |
 
 ## Andamento das fases
 
@@ -55,4 +57,4 @@ Nenhuma pendência do SRS. P5 a P8 da pesquisa foram resolvidas como D-07, D-06,
 | 3 Mockup | ✅ aprovado | 2026-11-28 | `mockup/` |
 | 4 Extensões e fontes | ✅ implementada, testes do loader verdes | 2026-11-28 | crate `nova-extensions`, extensão de teste `nova.test-binary`, CLI `extensions list/validate`, comandos Tauri; sem UI (fase 6) |
 | 5 Domínio e engine | ✅ implementada, golden e ida e volta verdes | 2026-11-28 | Zint 2.16 compilado (D-16), `ElementKind::Barcode`, validação, layout com cache, transpiler vetorial, rotação, circular, placeholders, paridade CLI/preview; 1.000 etiquetas em 2,3 s (release) |
-| 6 Designer UI | ⏳ próxima | — | Hoje o canvas mostra um espaço reservado; propriedades, galeria e painel de Extensões pendentes |
+| 6 Designer UI | 🟡 parcial | 2026-11-28 | Feito: grupo "Códigos de barras" no Ribbon (atalhos + galeria com busca/categorias, clique ou arrastar), propriedades (simbologia, dados texto/expressão, HRT exibir/ocultar/posição/fonte/tamanho/texto alternativo, tamanho por X ou caixa, rotação, circular, cores, opções geradas do `inputSchema`, validação ao vivo), edição em lote, SVG real no canvas (`render_barcode_preview`), painel de Extensões. Pendente: instalar de pasta/.zip, seletor de fontes agrupado por origem, recarga de fontes sem reiniciar, testes de componentes |

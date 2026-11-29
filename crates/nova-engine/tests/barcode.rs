@@ -90,6 +90,7 @@ fn check_golden(name: &str, typ: &str, svg: &str) {
 fn pilot_symbologies_golden_and_round_trip() {
     let cases = [
         ("code128", serde_json::json!({ "symbology": zint("code128"), "value": "NOVA-540-0001234" }), 80.0, 18.0),
+        ("code39", serde_json::json!({ "symbology": zint("code39"), "value": "P14015248" }), 70.0, 15.0),
         ("qrcode", serde_json::json!({ "symbology": zint("qrcode"), "value": "https://example.com/bobina/540?lote=ABC123", "options": { "option-1": 2 }, "size": { "xdim": 0.5 } }), 30.0, 30.0),
         ("datamatrix", serde_json::json!({ "symbology": zint("datamatrix"), "value": "P14015248Q900 1T1284", "size": { "xdim": 0.5 } }), 20.0, 20.0),
     ];

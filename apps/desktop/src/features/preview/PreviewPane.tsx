@@ -6,6 +6,7 @@ import { useReport } from '../../state/reportStore';
 import { useUi } from '../../state/uiStore';
 import { ParamPicker, type ListState } from './ParamPicker';
 import { defaultCandidates, dependentsOf, emptyValue, keepValid, topoOrder } from './cascade';
+import { t } from '../../i18n';
 
 const EXPORTS: { format: ExportFormat; label: string; ext: string }[] = [
   { format: 'pdf', label: 'PDF', ext: 'pdf' },
@@ -132,7 +133,7 @@ export function PreviewPane() {
     if (!out) return;
     try {
       const bytes = await api.exportReport(report, paramValues, format, out, filePath);
-      notify(`Exportado: ${out} (${(bytes / 1024).toFixed(0)} KB)`, 'success');
+      notify(t('pv.exported', { file: out, kb: (bytes / 1024).toFixed(0) }), 'success');
     } catch (e) {
       notify((e as Error).message, 'error');
     }
@@ -148,21 +149,21 @@ export function PreviewPane() {
           {report.parameters.map((p) =>
             p.availableValues ? (
               <div key={p.name} className="param" role="group" aria-label={p.label || p.name}>
-                <span>{p.label || p.name}{p.required ? ' *' : ''}{p.multiValue ? ' (vários)' : ''}</span>
+                <span>{p.label || p.name}{p.required ? ' *' : ''}{p.multiValue ? t('pv.multi') : ''}</span>
                 <ParamPicker p={p} value={paramValues[p.name]} list={lists[p.name]} onChange={(v) => changeParam(p, v)} />
               </div>
             ) : (
               <ParamInput key={p.name} p={p} value={paramValues[p.name]} onChange={(v) => changeParam(p, v)} />
             ),
           )}
-          <button className="primary" onClick={() => run(true)} disabled={busy}>Aplicar</button>
+          <button className="primary" onClick={() => run(true)} disabled={busy}>{t('pv.apply')}</button>
         </div>
       )}
       <div className="preview-toolbar">
         <button onClick={() => goTo(1)} disabled={page <= 1}>⏮</button>
         <button onClick={() => goTo(page - 1)} disabled={page <= 1}>◀</button>
         <span className="page-indicator">
-          Página <input type="number" value={page} min={1} onChange={(e) => goTo(Number(e.target.value))} /> de {result?.pageCount ?? '–'}
+          {t('pv.page')} <input type="number" value={page} min={1} onChange={(e) => goTo(Number(e.target.value))} /> {t('pv.of')} {result?.pageCount ?? '–'}
         </span>
         <button onClick={() => goTo(page + 1)} disabled={!result || page >= result.pageCount}>▶</button>
         <button onClick={() => goTo(result?.pageCount ?? 1)} disabled={!result || page >= result.pageCount}>⏭</button>
@@ -170,14 +171,14 @@ export function PreviewPane() {
         <button onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)))}>−</button>
         <span className="zoom-label">{Math.round(zoom * 100)}%</span>
         <button onClick={() => setZoom((z) => Math.min(3, +(z + 0.1).toFixed(2)))}>+</button>
-        <button onClick={() => setZoom(scrollRef.current ? (scrollRef.current.clientWidth - 64) / pageWidthPx : 1)}>Ajustar</button>
+        <button onClick={() => setZoom(scrollRef.current ? (scrollRef.current.clientWidth - 64) / pageWidthPx : 1)}>{t('pv.fit')}</button>
         <span className="sep" />
-        <label className="toggle"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Ao vivo</label>
-        <button onClick={() => run(true)} disabled={busy} title="Reexecuta as queries">⟳ Atualizar dados</button>
+        <label className="toggle"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> {t('pv.live')}</label>
+        <button onClick={() => run(true)} disabled={busy} title={t('pv.refreshTip')}>{t('pv.refresh')}</button>
         <span className="spacer" />
         {result && (
           <span className="muted small" title={`dados ${result.stats.dataMs} ms${result.stats.dataCached ? ' (cache)' : ''} · layout ${result.stats.layoutMs} ms · Typst ${result.stats.compileMs} ms`}>
-            {busy ? 'Renderizando…' : `${result.renderTimeMs} ms`}
+            {busy ? t('pv.rendering') : `${result.renderTimeMs} ms`}
             {result.stats.dataCached ? ' · cache' : ''}
           </span>
         )}
@@ -188,7 +189,7 @@ export function PreviewPane() {
       {error && <pre className="preview-error">{error}</pre>}
       {result && result.warnings.length > 0 && (
         <details className="preview-warnings">
-          <summary>{result.warnings.length} aviso(s)</summary>
+          <summary>{t('pv.warnings', { n: result.warnings.length })}</summary>
           <ul>{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
         </details>
       )}
@@ -203,7 +204,7 @@ export function PreviewPane() {
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ))}
-        {!result && !error && <p className="muted">Renderizando…</p>}
+        {!result && !error && <p className="muted">{t('pv.rendering')}</p>}
       </div>
     </div>
   );

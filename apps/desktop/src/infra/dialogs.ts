@@ -14,6 +14,10 @@ export const dialogs = {
     const r = await open({ multiple: false, filters: [{ name: 'Arquivos', extensions }] });
     return typeof r === 'string' ? r : null;
   },
+  pickFolder: async () => {
+    const r = await open({ multiple: false, directory: true });
+    return typeof r === 'string' ? r : null;
+  },
   confirm: (text: string, title = 'NovaReport') => ask(text, { title, kind: 'warning' }),
   error: (text: string) => message(text, { title: 'NovaReport', kind: 'error' }),
 };
