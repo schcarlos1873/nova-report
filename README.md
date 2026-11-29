@@ -6,6 +6,8 @@ geração de PDF pixel-perfect em memória.
 
 Arquitetura e decisões: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+Manual de treinamento para usuários do aplicativo: [Treinamento do Nova Report](docs/treinamento/README.md).
+
 ![Designer do NovaReport com o relatório de exemplo aberto](docs/screenshots/01-designer.png)
 
 Veja o [tour pelas telas](#telas) para conhecer cada parte do programa.

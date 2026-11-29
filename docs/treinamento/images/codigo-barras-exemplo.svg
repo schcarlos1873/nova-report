@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="430" viewBox="0 0 1100 430" role="img" aria-labelledby="title desc">
+  <title id="title">Exemplo ilustrativo de configuração de código de barras</title>
+  <desc id="desc">Um cartão de etiqueta mostra código do produto, representação esquemática de barras e controles para simbologia, valor e texto legível.</desc>
+  <rect width="1100" height="430" rx="20" fill="#f4f7fb"/>
+  <text x="44" y="54" fill="#17365d" font-family="Arial,sans-serif" font-size="28" font-weight="700">CÓDIGO DE BARRAS · identificação por scanner</text>
+  <text x="44" y="86" fill="#52647a" font-family="Arial,sans-serif" font-size="18">O símbolo codifica um identificador fixo ou o valor de cada registro.</text>
+  <rect x="44" y="116" width="1012" height="250" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="74" y="157" fill="#64748b" font-family="Arial,sans-serif" font-size="15">CÓDIGO DO PRODUTO</text>
+  <text x="74" y="190" fill="#17365d" font-family="Arial,sans-serif" font-size="26" font-weight="700">PROD-004821</text>
+  <rect x="74" y="214" width="400" height="104" rx="4" fill="#fff"/>
+  <g fill="#111827">
+    <path d="M82 220h4v82h-4zm10 0h2v82h-2zm7 0h6v82h-6zm13 0h3v82h-3zm8 0h2v82h-2zm8 0h7v82h-7zm14 0h3v82h-3zm9 0h5v82h-5zm12 0h2v82h-2zm7 0h7v82h-7zm14 0h3v82h-3zm8 0h2v82h-2zm7 0h5v82h-5zm11 0h3v82h-3zm8 0h7v82h-7zm13 0h2v82h-2zm8 0h5v82h-5zm11 0h3v82h-3zm9 0h7v82h-7zm14 0h2v82h-2zm7 0h4v82h-4zm10 0h6v82h-6zm12 0h2v82h-2zm7 0h7v82h-7zm13 0h3v82h-3zm9 0h5v82h-5zm12 0h2v82h-2zm8 0h7v82h-7zm13 0h3v82h-3zm9 0h6v82h-6zm12 0h2v82h-2zm7 0h5v82h-5zm11 0h7v82h-7zm14 0h2v82h-2zm7 0h4v82h-4zm10 0h6v82h-6zm12 0h2v82h-2zm8 0h7v82h-7zm13 0h3v82h-3zm9 0h5v82h-5zm12 0h2v82h-2zm7 0h7v82h-7zm14 0h3v82h-3zm8 0h2v82h-2zm8 0h7v82h-7zm14 0h3v82h-3zm9 0h6v82h-6zm12 0h2v82h-2zm7 0h5v82h-5zm11 0h3v82h-3zm9 0h7v82h-7zm14 0h2v82h-2zm8 0h5v82h-5zm11 0h3v82h-3zm8 0h7v82h-7zm14 0h2v82h-2zm8 0h6v82h-6zm12 0h3v82h-3zm9 0h6v82h-6zm12 0h2v82h-2zm7 0h7v82h-7z"/>
+  </g>
+  <text x="74" y="340" fill="#334155" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">PROD-004821</text>
+  <rect x="530" y="148" width="480" height="170" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="Arial,sans-serif">
+    <text x="558" y="184" fill="#17365d" font-size="17" font-weight="700">No painel de propriedades</text>
+    <circle cx="568" cy="215" r="5" fill="#3478b8"/><text x="584" y="221" fill="#334155" font-size="16">Escolha a simbologia aceita pelo leitor</text>
+    <circle cx="568" cy="251" r="5" fill="#3478b8"/><text x="584" y="257" fill="#334155" font-size="16">Defina texto fixo ou campo do registro</text>
+    <circle cx="568" cy="287" r="5" fill="#3478b8"/><text x="584" y="293" fill="#334155" font-size="16">Confira tamanho, contraste e leitura</text>
+  </g>
+  <text x="44" y="397" fill="#9a3412" font-family="Arial,sans-serif" font-size="15" font-weight="700">Esquema visual: estas barras são ilustrativas e não devem ser usadas para leitura por scanner.</text>
+</svg>

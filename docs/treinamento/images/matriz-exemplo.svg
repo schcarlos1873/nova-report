@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="485" viewBox="0 0 1100 485" role="img" aria-labelledby="title desc">
+  <title id="title">Exemplo ilustrativo de matriz</title>
+  <desc id="desc">Matriz de vendas com região e produto nas linhas, trimestres nas colunas, quantidade e valor como medidas e subtotal.</desc>
+  <rect width="1100" height="485" rx="20" fill="#f4f7fb"/>
+  <text x="44" y="54" fill="#17365d" font-family="Arial,sans-serif" font-size="28" font-weight="700">MATRIZ · resumo por cruzamento</text>
+  <text x="44" y="86" fill="#52647a" font-family="Arial,sans-serif" font-size="18">Grupos definem linhas e colunas; cada célula resume os dados do cruzamento.</text>
+  <rect x="44" y="116" width="1012" height="306" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <path d="M44 126a10 10 0 0 1 10-10h992a10 10 0 0 1 10 10v50H44z" fill="#dce8f4"/>
+  <g fill="#17365d" font-family="Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle">
+    <text x="154" y="155">Região / Produto</text>
+    <text x="430" y="145">1º trimestre</text><text x="430" y="166">Qtd · Valor</text>
+    <text x="635" y="145">2º trimestre</text><text x="635" y="166">Qtd · Valor</text>
+    <text x="840" y="145">3º trimestre</text><text x="840" y="166">Qtd · Valor</text>
+    <text x="997" y="155">Total</text>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="17" fill="#25364a">
+    <text x="68" y="215" font-weight="700">Norte</text>
+    <text x="92" y="256">Papel A4</text><text x="390" y="256">12 · 360</text><text x="595" y="256">9 · 270</text><text x="800" y="256">14 · 420</text><text x="970" y="256">1.050</text>
+    <text x="92" y="298">Papel Kraft</text><text x="390" y="298">8 · 240</text><text x="595" y="298">6 · 180</text><text x="800" y="298">5 · 150</text><text x="970" y="298">570</text>
+    <text x="68" y="345" font-weight="700">Subtotal Norte</text><text x="390" y="345" font-weight="700">600</text><text x="595" y="345" font-weight="700">450</text><text x="800" y="345" font-weight="700">570</text><text x="970" y="345" font-weight="700">1.620</text>
+    <text x="68" y="390" font-weight="700">Total geral</text><text x="390" y="390" font-weight="700">1.150</text><text x="595" y="390" font-weight="700">980</text><text x="800" y="390" font-weight="700">1.240</text><text x="970" y="390" font-weight="700">3.370</text>
+  </g>
+  <path d="M44 176h1012M44 222h1012M44 268h1012M44 314h1012M44 359h1012M44 422h1012" stroke="#cbd5e1" stroke-width="1"/>
+  <path d="M294 116v306M532 116v306M737 116v306M942 116v306" stroke="#cbd5e1" stroke-width="1"/>
+  <path d="M44 314h1012v45H44zM44 359h1012v63H44z" fill="#e9f1f8"/>
+  <text x="44" y="458" fill="#64748b" font-family="Arial,sans-serif" font-size="14">Ilustração educativa; totais e categorias são fictícios.</text>
+</svg>

@@ -36,6 +36,10 @@ examples/*.typ
 *.tmp
 *.swp
 *~
+.venv/
+tools/.venv/
+__pycache__/
+*.py[cod]
 
 # OS
 .DS_Store

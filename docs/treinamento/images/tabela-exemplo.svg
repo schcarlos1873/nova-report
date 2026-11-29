@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="430" viewBox="0 0 1100 430" role="img" aria-labelledby="title desc">
+  <title id="title">Exemplo ilustrativo de tabela</title>
+  <desc id="desc">Uma tabela de pedidos com cabeçalho, linhas de dados alternadas e total no rodapé.</desc>
+  <rect width="1100" height="430" rx="20" fill="#f4f7fb"/>
+  <text x="44" y="54" fill="#17365d" font-family="Arial,sans-serif" font-size="28" font-weight="700">TABELA · lista detalhada</text>
+  <text x="44" y="86" fill="#52647a" font-family="Arial,sans-serif" font-size="18">Cada linha representa um registro; as colunas escolhem o que mostrar.</text>
+  <rect x="44" y="116" width="1012" height="260" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <path d="M44 126a10 10 0 0 1 10-10h992a10 10 0 0 1 10 10v48H44z" fill="#dce8f4"/>
+  <g fill="#17365d" font-family="Arial,sans-serif" font-size="17" font-weight="700">
+    <text x="68" y="154">Pedido</text><text x="280" y="154">Data</text><text x="493" y="154">Produto</text><text x="815" y="154">Quantidade</text><text x="960" y="154">Valor</text>
+  </g>
+  <path d="M44 174h1012v52H44z" fill="#f7fafc"/>
+  <g fill="#25364a" font-family="Arial,sans-serif" font-size="17">
+    <text x="68" y="207">1042</text><text x="280" y="207">12/05/2026</text><text x="493" y="207">Papel A4</text><text x="846" y="207">12</text><text x="960" y="207">R$ 360,00</text>
+    <text x="68" y="260">1043</text><text x="280" y="260">13/05/2026</text><text x="493" y="260">Papel Kraft</text><text x="846" y="260">8</text><text x="960" y="260">R$ 240,00</text>
+    <text x="68" y="313">1044</text><text x="280" y="313">13/05/2026</text><text x="493" y="313">Papel Cartão</text><text x="846" y="313">5</text><text x="960" y="313">R$ 475,00</text>
+  </g>
+  <path d="M44 330h1012v46H44z" fill="#e9f1f8"/>
+  <g fill="#17365d" font-family="Arial,sans-serif" font-size="17" font-weight="700">
+    <text x="493" y="359">Total</text><text x="846" y="359">25</text><text x="960" y="359">R$ 1.075,00</text>
+  </g>
+  <g stroke="#cbd5e1" stroke-width="1">
+    <path d="M258 116v260M471 116v260M790 116v260M936 116v260"/>
+    <path d="M44 174h1012M44 226h1012M44 278h1012M44 330h1012"/>
+  </g>
+  <text x="44" y="408" fill="#64748b" font-family="Arial,sans-serif" font-size="14">Ilustração educativa; nomes e valores são fictícios.</text>
+</svg>
