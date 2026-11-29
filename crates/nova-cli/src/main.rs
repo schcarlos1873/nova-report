@@ -6,6 +6,7 @@
 //! nova-report drivers
 //! nova-report extensions list [--json] [--extensions-dir <pasta>]... [--no-user-extensions]
 //! nova-report extensions validate <pasta> [--json]
+//! nova-report extensions install <pasta|arquivo.zip> [--json]
 //! ```
 //! Extensões e fontes: `--extensions-dir` → `<pasta do .nrep>/extensions|fonts` → dados do
 //! usuário (`NOVA_REPORT_HOME` ou `<dados>/NovaReport`) → embutidas. Mesma lógica do desktop.
@@ -36,6 +37,7 @@ const USAGE: &str = "uso:
   nova-report drivers
   nova-report extensions list [--json] [--extensions-dir <pasta>]... [--no-user-extensions]
   nova-report extensions validate <pasta> [--json]
+  nova-report extensions install <pasta|arquivo.zip> [--json]
 
 conexões: NOVA_CONNECTIONS, ./connections.json ou as salvas no desktop
 senhas:   NOVA_SECRET_<ALIAS> ou o cofre do sistema (Keychain/Credential Manager/Secret Service)";
@@ -292,6 +294,34 @@ fn extensions(args: &[String]) -> ExitCode {
             }
             if report.valid { ExitCode::SUCCESS } else { ExitCode::from(3) }
         }
-        _ => usage("subcomando de extensions: list ou validate"),
+        Some("install") => {
+            let Some(src) = args[1..].iter().find(|a| !a.starts_with("--")) else {
+                return usage("informe a pasta ou o .zip da extensão");
+            };
+            let Some(dest) = nova_extensions::paths::user_extensions_dir() else {
+                eprintln!("pasta de dados do usuário indisponível");
+                return ExitCode::from(1);
+            };
+            match nova_extensions::install::install(Path::new(src), &dest, env!("CARGO_PKG_VERSION")) {
+                Ok(r) => {
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&r).expect("relatório serializável"));
+                    } else {
+                        print_extension(&r.validation.extension);
+                        match (&r.path, r.replaced) {
+                            (Some(p), true) => println!("instalada (substituiu a mesma versão) em {p}"),
+                            (Some(p), false) => println!("instalada em {p}"),
+                            _ => println!("não instalada: extensão inválida"),
+                        }
+                    }
+                    if r.installed { ExitCode::SUCCESS } else { ExitCode::from(3) }
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        _ => usage("subcomando de extensions: list, validate ou install"),
     }
 }

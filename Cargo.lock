@@ -3771,6 +3771,7 @@ dependencies = [
  "tracing",
  "wasmi",
  "wat",
+ "zip",
 ]
 
 [[package]]

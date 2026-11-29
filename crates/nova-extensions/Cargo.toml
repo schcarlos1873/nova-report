@@ -18,6 +18,8 @@ ciborium = "0.2"
 sha2 = "0.10"
 semver = "1"
 dirs = "6"
+# mesma versão e recursos do rust_xlsxwriter (sem crate nova): instalação a partir de .zip
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 wat = "1"

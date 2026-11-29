@@ -797,4 +797,18 @@ export const esES: Messages = {
   'issue.unknownLocale': 'idioma \'{locale}\' no admitido: se usará pt-BR',
   'report.locale': 'Idioma del informe',
   'report.localeHint': 'Formato de números, monedas y fechas en el PDF. Independiente del idioma de la interfaz.',
+
+  // fase 6: fontes e instalação
+  'font.builtin': 'Integradas',
+  'font.project': 'Proyecto (fonts/)',
+  'font.user': 'Usuario (NovaReport/fonts)',
+  'font.system': 'Sistema',
+  'font.extension': 'Extensión {id}',
+  'font.available': 'Disponibles',
+  'font.missing': '{family} (no encontrada)',
+  'ext.installFolder': 'Instalar desde carpeta…',
+  'ext.installZip': 'Instalar desde .zip…',
+  'ext.installed2': '{name} {version} instalada.',
+  'ext.updated': '{name} {version} actualizada (reemplazó la misma versión).',
+  'ext.notInstalled': 'Extensión no válida: no se instaló nada. Vea los diagnósticos.',
 };

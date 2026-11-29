@@ -54,3 +54,25 @@ fn validate_exit_codes() {
 
     assert_eq!(cli(&["extensions"]).status.code(), Some(1));
 }
+
+#[test]
+fn install_into_user_home() {
+    let home = std::env::temp_dir().join(format!("nr-cli-install-{}", std::process::id()));
+    let out = Command::new(env!("CARGO_BIN_EXE_nova-report"))
+        .args(["extensions", "install", repo().join("extensions/nova.test-binary-1.0.0").to_str().unwrap()])
+        .env("NOVA_REPORT_HOME", &home)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(home.join("extensions/nova.test-binary-1.0.0/encoder.wasm").is_file());
+    // e passa a ser listada como extensão do usuário
+    let list = Command::new(env!("CARGO_BIN_EXE_nova-report"))
+        .args(["extensions", "list", "--json"])
+        .current_dir(std::env::temp_dir())
+        .env("NOVA_REPORT_HOME", &home)
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&list.stdout).unwrap();
+    assert!(v.as_array().unwrap().iter().any(|e| e["id"] == "nova.test-binary" && e["origin"] == "user"));
+    std::fs::remove_dir_all(home).ok();
+}

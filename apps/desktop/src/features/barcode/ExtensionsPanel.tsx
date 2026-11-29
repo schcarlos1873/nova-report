@@ -29,7 +29,7 @@ const originOf = (o: ExtensionInfo['origin']) => t(ORIGIN_KEY[o]);
 
 export function ExtensionsPanel() {
   useI18n((s) => s.locale); // re-renderiza ao trocar o idioma
-  const { snapshot, loading, error, load, reload, setEnabled } = useExtensions();
+  const { snapshot, loading, error, load, reload, setEnabled, install } = useExtensions();
   const filePath = useReport((s) => s.filePath);
   const [sel, setSel] = useState<string>();
   const [filter, setFilter] = useState('');
@@ -49,6 +49,25 @@ export function ExtensionsPanel() {
       useUi.getState().notify(t(e.state === 'active' ? 'ext.disabledToast' : 'ext.enabledToast', { name: e.displayName }));
     } catch (err) {
       useUi.getState().notify((err as Error).message, 'error');
+    }
+  };
+  const doInstall = async (zip: boolean) => {
+    const path = zip ? await dialogs.pickFile(['zip']) : await dialogs.pickFolder();
+    if (!path) return;
+    try {
+      const r = await install(path);
+      const name = r.validation.extension.displayName;
+      const version = r.validation.extension.version;
+      if (r.installed) {
+        useUi.getState().notify(t(r.replaced ? 'ext.updated' : 'ext.installed2', { name, version }), 'success');
+        setValidation(undefined);
+        setSel(`${r.validation.extension.id}@${version}@${r.path}`);
+      } else {
+        useUi.getState().notify(t('ext.notInstalled'), 'error');
+        setValidation(r.validation);
+      }
+    } catch (e) {
+      useUi.getState().notify((e as Error).message, 'error');
     }
   };
   const validateFolder = async () => {
@@ -74,6 +93,8 @@ export function ExtensionsPanel() {
         <input type="search" placeholder={t('ext.filter')} aria-label={t('ext.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 260 }} />
         <span className="spacer" />
         <button disabled={loading} onClick={() => reload(filePath)}>{t('ext.reload')}</button>
+        <button disabled={loading} onClick={() => doInstall(false)}>{t('ext.installFolder')}</button>
+        <button disabled={loading} onClick={() => doInstall(true)}>{t('ext.installZip')}</button>
         <button onClick={validateFolder}>{t('ext.validateFolder')}</button>
       </div>
       {error && <p className="err">{error}</p>}

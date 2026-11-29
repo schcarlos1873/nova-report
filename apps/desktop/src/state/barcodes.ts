@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { api } from '../infra/api';
+import { useUi } from './uiStore';
 import type {
   BarcodePreview,
   BarcodeSpec,
   ExtensionsSnapshot,
+  InstallReport,
   ReportElement,
   SymbologyCategory,
   SymbologyDescriptor,
@@ -36,6 +38,7 @@ interface ExtensionsState {
   load: () => Promise<void>;
   reload: (reportPath?: string) => Promise<void>;
   setEnabled: (id: string, enabled: boolean) => Promise<void>;
+  install: (path: string) => Promise<InstallReport>;
 }
 
 export const useExtensions = create<ExtensionsState>((set) => ({
@@ -59,6 +62,7 @@ export const useExtensions = create<ExtensionsState>((set) => ({
       registerSamples(snapshot);
       set({ snapshot, error: undefined });
       clearPreviewCache();
+      await refreshAppInfo();
     } catch (e) {
       set({ error: (e as Error).message });
     } finally {
@@ -70,8 +74,33 @@ export const useExtensions = create<ExtensionsState>((set) => ({
     registerSamples(snapshot);
     set({ snapshot });
     clearPreviewCache();
+    await refreshAppInfo();
+  },
+  install: async (path) => {
+    set({ loading: true });
+    try {
+      const { report, snapshot } = await api.installExtension(path);
+      registerSamples(snapshot);
+      set({ snapshot, error: undefined });
+      if (report.installed) {
+        clearPreviewCache();
+        await refreshAppInfo();
+      }
+      return report;
+    } finally {
+      set({ loading: false });
+    }
   },
 }));
+
+/** Fontes e famílias mudam com extensões e `fonts/`: o seletor relê o `app_info`. */
+async function refreshAppInfo() {
+  try {
+    useUi.getState().set({ info: await api.appInfo() });
+  } catch {
+    /* mantém o catálogo anterior */
+  }
+}
 
 /** Simbologias das extensões ativas. */
 export function activeSymbologies(snapshot?: ExtensionsSnapshot): SymbologyDescriptor[] {

@@ -9,7 +9,7 @@ use nova_application::{AppError, ExportFormat, ParameterValues, PreviewResult, Q
 use nova_connectors::diag;
 use nova_domain::connection::{ConnectionProfile, DatabaseTree};
 use nova_domain::report::{ReportDefinition, ValidationIssue};
-use nova_engine::render::FontFamilyEntry;
+use nova_engine::render::{ExtraFont, FontFamilyEntry, FontLibrary};
 use nova_extensions::{EnvironmentOptions, ExtensionInfo, ExtensionRegistry, ExtensionSettings, ValidationReport};
 use serde::Serialize;
 use tauri::State;
@@ -43,8 +43,8 @@ pub struct AppInfo {
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION"),
-        fonts: state.fonts.families(),
-        font_catalog: state.fonts.catalog().to_vec(),
+        fonts: state.render.compiler().fonts().families(),
+        font_catalog: state.render.compiler().fonts().catalog().to_vec(),
         drivers: state.connections.drivers(),
     }
 }
@@ -75,16 +75,32 @@ fn snapshot(state: &AppState) -> ExtensionsSnapshot {
     }
 }
 
-/// Recarrega com a mesma composição da CLI. As fontes novas exigem reiniciar o app
-/// (o compilador mantém o catálogo carregado na inicialização).
+/// Impressão digital das fontes adicionais (origem, nome e tamanho): só reconstrói o catálogo
+/// (varredura das fontes do sistema, cara) quando ele muda.
+pub(crate) fn fonts_fingerprint(fonts: &[nova_extensions::FontFile]) -> String {
+    fonts.iter().map(|f| format!("{}|{}|{}", f.origin, f.name, f.data.len())).collect::<Vec<_>>().join("\n")
+}
+
+/// Recarrega extensões e fontes com a mesma composição da CLI. Fontes novas (em `fonts/` ou
+/// de uma extensão) entram sem reiniciar: o compilador recebe o catálogo novo.
 fn reload(state: &AppState) {
     let project = state.extension_project.lock().expect("lock").clone();
     let env = nova_extensions::load_environment(
         &EnvironmentOptions { explicit_dirs: Vec::new(), project_dir: project, include_user: true },
         env!("CARGO_PKG_VERSION"),
     );
+    let mut warnings = env.warnings;
+    let print = fonts_fingerprint(&env.fonts);
+    let mut current = state.font_fingerprint.lock().expect("lock");
+    if *current != print {
+        let extra = env.fonts.into_iter().map(|f| ExtraFont { origin: f.origin, name: f.name, data: f.data }).collect();
+        let fonts = std::sync::Arc::new(FontLibrary::load_with(true, extra));
+        warnings.extend(fonts.warnings().iter().cloned());
+        state.render.compiler().replace_fonts(fonts);
+        *current = print;
+    }
     state.extensions.replace(env.registry);
-    *state.extension_warnings.write().expect("lock") = env.warnings;
+    *state.extension_warnings.write().expect("lock") = warnings;
 }
 
 #[tauri::command]
@@ -92,8 +108,9 @@ pub fn list_extensions(state: State<'_, AppState>) -> ExtensionsSnapshot {
     snapshot(&state)
 }
 
-/// Recarrega as pastas; `report_path` inclui `<pasta do .nrep>/extensions`.
-#[tauri::command]
+/// Recarrega as pastas; `report_path` inclui `<pasta do .nrep>/extensions` e `fonts`.
+/// `async`: roda fora da thread da interface (a varredura de fontes pode levar ~1 s).
+#[tauri::command(async)]
 pub fn reload_extensions(state: State<'_, AppState>, report_path: Option<String>) -> ExtensionsSnapshot {
     *state.extension_project.lock().expect("lock") = base_dir(&report_path);
     reload(&state);
@@ -101,7 +118,7 @@ pub fn reload_extensions(state: State<'_, AppState>, report_path: Option<String>
 }
 
 /// Ativa ou desativa por estação (fora do `.nrep`, RF-BC-EXT-03). Mesmo arquivo usado pela CLI.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_extension_enabled(state: State<'_, AppState>, id: String, enabled: bool) -> CmdResult<ExtensionsSnapshot> {
     let path = nova_extensions::paths::settings_path()
         .ok_or_else(|| AppError::Invalid("pasta de dados do usuário indisponível".into()))?;
@@ -115,6 +132,26 @@ pub fn set_extension_enabled(state: State<'_, AppState>, id: String, enabled: bo
 #[tauri::command]
 pub fn validate_extension(path: String) -> ValidationReport {
     ExtensionRegistry::validate_dir(Path::new(&path), env!("CARGO_PKG_VERSION"))
+}
+
+/// Instala a partir de uma pasta ou `.zip` em `<dados do usuário>/NovaReport/extensions`
+/// (valida antes de copiar) e recarrega. RF-BC-EXT-02.
+#[tauri::command(async)]
+pub fn install_extension(state: State<'_, AppState>, path: String) -> CmdResult<InstallResult> {
+    let dest = nova_extensions::paths::user_extensions_dir()
+        .ok_or_else(|| AppError::Invalid("pasta de dados do usuário indisponível".into()))?;
+    let report = nova_extensions::install::install(Path::new(&path), &dest, env!("CARGO_PKG_VERSION")).map_err(AppError::Invalid)?;
+    if report.installed {
+        reload(&state);
+    }
+    Ok(InstallResult { report, snapshot: snapshot(&state) })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallResult {
+    report: nova_extensions::install::InstallReport,
+    snapshot: ExtensionsSnapshot,
 }
 
 #[derive(Serialize)]

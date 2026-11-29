@@ -39,16 +39,24 @@ impl CompiledReport {
 /// Compila o modelo intermediário em memória. Sem estado mutável: seguro para uso concorrente.
 #[derive(Clone)]
 pub struct ReportCompiler {
-    fonts: Arc<FontLibrary>,
+    /// Trocável em execução (`replace_fonts`): os clones do compilador compartilham o catálogo.
+    fonts: Arc<std::sync::RwLock<Arc<FontLibrary>>>,
 }
 
 impl ReportCompiler {
     pub fn new(fonts: Arc<FontLibrary>) -> Self {
-        Self { fonts }
+        Self { fonts: Arc::new(std::sync::RwLock::new(fonts)) }
     }
 
-    pub fn fonts(&self) -> &Arc<FontLibrary> {
-        &self.fonts
+    /// Catálogo de fontes atual.
+    pub fn fonts(&self) -> Arc<FontLibrary> {
+        self.fonts.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Troca o catálogo (ex.: fontes novas em `fonts/` ou de uma extensão instalada), sem
+    /// reiniciar o app. Compilações em andamento terminam com o catálogo anterior.
+    pub fn replace_fonts(&self, fonts: Arc<FontLibrary>) {
+        *self.fonts.write().unwrap_or_else(|e| e.into_inner()) = fonts;
     }
 
     pub fn compile(&self, report: &RenderedReport) -> EngineResult<CompiledReport> {
@@ -61,7 +69,7 @@ impl ReportCompiler {
         let world = InMemoryReportWorld::new(
             typst_source.clone(),
             report.assets.iter().map(|(k, v)| (k.clone(), v.clone())),
-            Arc::clone(&self.fonts),
+            self.fonts(),
         );
         let warned = typst::compile::<PagedDocument>(&world);
         // libera memória de memoização antiga sem perder o cache quente

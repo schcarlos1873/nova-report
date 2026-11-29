@@ -37,6 +37,7 @@ pub fn run() {
                 &EnvironmentOptions { include_user: true, ..Default::default() },
                 env!("CARGO_PKG_VERSION"),
             );
+            let font_fingerprint = commands::fonts_fingerprint(&env.fonts);
             let extra = env.fonts.into_iter().map(|f| ExtraFont { origin: f.origin, name: f.name, data: f.data }).collect();
             // Fontes do sistema carregadas uma vez (fidelidade WYSIWYG entre designer e PDF).
             let fonts = Arc::new(FontLibrary::load_with(true, extra));
@@ -48,7 +49,7 @@ pub fn run() {
                 render: RenderService::new(registry.clone(), resolver.clone(), ReportCompiler::new(fonts.clone()))
                     .with_barcodes(extensions.clone()),
                 connections: ConnectionService::new(registry, resolver),
-                fonts,
+                font_fingerprint: std::sync::Mutex::new(font_fingerprint),
                 extensions,
                 extension_project: Default::default(),
                 extension_warnings: std::sync::RwLock::new(warnings),
@@ -84,6 +85,7 @@ pub fn run() {
             commands::set_extension_enabled,
             commands::validate_extension,
             commands::render_barcode_preview,
+            commands::install_extension,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o NovaReport Builder");

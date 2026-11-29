@@ -10,6 +10,7 @@ import type {
   ExportFormat,
   ExtensionsSnapshot,
   ExtensionValidationReport,
+  InstallReport,
   ParameterValues,
   PreviewResult,
   QueryPreview,
@@ -57,5 +58,6 @@ export const api = {
   reloadExtensions: (reportPath?: string) => call<ExtensionsSnapshot>('reload_extensions', { reportPath }),
   setExtensionEnabled: (id: string, enabled: boolean) => call<ExtensionsSnapshot>('set_extension_enabled', { id, enabled }),
   validateExtension: (path: string) => call<ExtensionValidationReport>('validate_extension', { path }),
+  installExtension: (path: string) => call<{ report: InstallReport; snapshot: ExtensionsSnapshot }>('install_extension', { path }),
   renderBarcodePreview: (element: ReportElement, sample?: string) => call<BarcodePreview>('render_barcode_preview', { element, sample }),
 };

@@ -54,7 +54,12 @@ export function installDevMock() {
       case 'app_info':
         return {
           version: '0.1.0-dev',
-          fonts: ['Arial', 'Helvetica', 'Inter', 'Libertinus Serif', 'DejaVu Sans Mono'],
+          fonts: ['Arial', 'Helvetica', 'Inter', 'Libertinus Serif', 'DejaVu Sans Mono', 'OCR-B', 'Nova Mono'],
+          fontCatalog: [
+            { family: 'Arial', origin: 'sistema' }, { family: 'DejaVu Sans Mono', origin: 'embutida' }, { family: 'Helvetica', origin: 'sistema' },
+            { family: 'Inter', origin: 'sistema' }, { family: 'Libertinus Serif', origin: 'embutida' }, { family: 'OCR-B', origin: 'projeto' },
+            { family: 'Nova Mono', origin: 'extensão nova.fonts' },
+          ],
           drivers: [
             { id: 'sqlite', name: 'SQLite', tier: '1-nativo', fields: ['path'], supportsIntrospection: true },
             { id: 'postgres', name: 'PostgreSQL', tier: '1-nativo', defaultPort: 5432, fields: ['host', 'port', 'database', 'username', 'password', 'useTls', 'connectionString'], supportsIntrospection: true },
@@ -102,6 +107,8 @@ export function installDevMock() {
         }
         return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>`, warnings: [], valid: true, sample: element.valueKind === 'expression' };
       }
+      case 'install_extension':
+        return { report: { installed: false, replaced: false, validation: { valid: false, extension: { id: 'mock', displayName: 'mock', version: '0.0.0', publisher: '', license: '', kind: '', origin: 'user', location: '', state: 'error', diagnostics: [{ severity: 'error', message: 'instalação indisponível no modo navegador' }], symbologies: [], fonts: [] } } }, snapshot: { extensions: [], warnings: [], searchDirs: [] } };
       case 'validate_extension':
         return { valid: false, extension: { id: 'mock', displayName: 'mock', version: '', publisher: '', license: '', kind: '', origin: 'explicit', location: '', state: 'error', diagnostics: [{ severity: 'error', message: 'validação indisponível no modo navegador' }], symbologies: [], fonts: [] } };
       case 'list_connections':

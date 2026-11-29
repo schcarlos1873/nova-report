@@ -811,6 +811,20 @@ export const ptBR = {
   'issue.unknownLocale': 'idioma \'{locale}\' não suportado: será usado pt-BR',
   'report.locale': 'Idioma do relatório',
   'report.localeHint': 'Formato de números, moedas e datas no PDF. Independe do idioma da interface.',
+
+  // fase 6: fontes e instalação
+  'font.builtin': 'Embutidas',
+  'font.project': 'Projeto (fonts/)',
+  'font.user': 'Usuário (NovaReport/fonts)',
+  'font.system': 'Sistema',
+  'font.extension': 'Extensão {id}',
+  'font.available': 'Disponíveis',
+  'font.missing': '{family} (não encontrada)',
+  'ext.installFolder': 'Instalar de pasta…',
+  'ext.installZip': 'Instalar de .zip…',
+  'ext.installed2': '{name} {version} instalada.',
+  'ext.updated': '{name} {version} atualizada (substituiu a mesma versão).',
+  'ext.notInstalled': 'Extensão inválida: nada foi instalado. Veja os diagnósticos.',
 } as const;
 
 export type MessageKey = keyof typeof ptBR;

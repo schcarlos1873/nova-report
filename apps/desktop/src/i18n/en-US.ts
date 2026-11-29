@@ -797,4 +797,18 @@ export const enUS: Messages = {
   'issue.unknownLocale': 'language \'{locale}\' not supported: pt-BR will be used',
   'report.locale': 'Report language',
   'report.localeHint': 'Number, currency and date format in the PDF. Independent of the interface language.',
+
+  // fase 6: fontes e instalação
+  'font.builtin': 'Built-in',
+  'font.project': 'Project (fonts/)',
+  'font.user': 'User (NovaReport/fonts)',
+  'font.system': 'System',
+  'font.extension': 'Extension {id}',
+  'font.available': 'Available',
+  'font.missing': '{family} (not found)',
+  'ext.installFolder': 'Install from folder…',
+  'ext.installZip': 'Install from .zip…',
+  'ext.installed2': '{name} {version} installed.',
+  'ext.updated': '{name} {version} updated (replaced the same version).',
+  'ext.notInstalled': 'Invalid extension: nothing was installed. See the diagnostics.',
 };

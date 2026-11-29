@@ -5,8 +5,8 @@ import type { BarcodeSpec, JsonSchema, ReportElement, SymbologyDescriptor } from
 import { ColorInput, Field, NumberInput, Section, Select, TextInput, Toggle } from '../../components/ui';
 import { CATEGORY_ORDER, findSymbology, sampleValue, useBarcodePreview, useSymbologies } from '../../state/barcodes';
 import { MIXED, common, editSelection } from '../../state/commands';
-import { useUi } from '../../state/uiStore';
 import { ExpressionField } from '../properties/ExpressionEditor';
+import { FontSelect } from '../../components/FontSelect';
 import { t } from '../../i18n';
 
 type BarcodeEl = Extract<ReportElement, { type: 'barcode' }>;
@@ -24,7 +24,6 @@ const ROTATIONS = [
   { value: '180', label: '180°' },
   { value: '270', label: '270°' },
 ];
-const NO_FONTS: string[] = [];
 /** Opções controladas por outras seções (não aparecem no formulário genérico). */
 const MANAGED = new Set(['show-hrt', 'height']); // height: as barras ocupam a altura da caixa (T-08)
 
@@ -126,7 +125,6 @@ export function BarcodeMain({ el, edit }: { el: BarcodeEl; edit: Edit }) {
 /** Seções adicionais: texto legível, tamanho e layout, opções da simbologia, cores. */
 export function BarcodeSections({ el, edit }: { el: BarcodeEl; edit: Edit }) {
   const symbologies = useSymbologies();
-  const fonts = useUi((s) => s.info?.fonts) ?? NO_FONTS;
   const desc = findSymbology(symbologies, el.symbology);
   const linear = isLinear(desc);
   const bc = (field: string, recipe: (b: Draft<BarcodeEl>) => void) =>
@@ -157,9 +155,8 @@ export function BarcodeSections({ el, edit }: { el: BarcodeEl; edit: Edit }) {
                 </Field>
               </div>
               <Field label={t('bc.font')}>
-                <input list="bc-font-list" value={hrt.fontFamily ?? ''} placeholder={t('bc.fontDefault')}
-                  onChange={(e) => bc('hrt.font', (b) => void (b.hrt = { ...b.hrt, fontFamily: e.target.value || undefined }))} />
-                <datalist id="bc-font-list">{fonts.map((f) => <option key={f} value={f} />)}</datalist>
+                <FontSelect value={hrt.fontFamily} placeholder={t('bc.fontDefault')} ariaLabel={t('bc.font')}
+                  onChange={(v) => bc('hrt.font', (b) => void (b.hrt = { ...b.hrt, fontFamily: v }))} />
               </Field>
               <Field label={t('bc.altText')} hint={t('bc.altTextHint')}>
                 <ExpressionField value={hrt.text} placeholder={t('bc.altTextPlaceholder')}

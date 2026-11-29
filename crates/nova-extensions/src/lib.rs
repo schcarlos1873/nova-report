@@ -19,6 +19,7 @@ use std::path::PathBuf;
 pub mod cbor;
 pub mod diagnostics;
 pub mod fonts;
+pub mod install;
 pub mod integrity;
 pub mod manifest;
 pub mod paths;

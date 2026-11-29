@@ -20,6 +20,7 @@ Registro das decisões do usuário sobre o recurso de barcodes (skill `nova-repo
 | D-14 | 2026-11-28 | Gate da fase 2 | **SRS aprovado** (D-05 a D-13) | Libera a fase 3 |
 | D-15 | 2026-11-28 | Gate da fase 3 | **Mockup aprovado** ("mockup aprovado"), sem ajustes; as 4 perguntas de UX ficam com o que o mockup mostra | Libera as fases 4 a 9 |
 | D-16 | 2026-11-28 | Fase 5: origem do WASM do Zint | Compilar o Zint no repositório com versão fixada, usando wasi-libc/wasi-runtimes/lld do Homebrew (não usar o `.wasm` do tiaoma) | S-01 atendido; R-03 mitigado |
+| D-17 | 2026-11-28 | Fase 10 (fontes de barcode próprias) | **Fora do escopo** por decisão do usuário. O PDF/preview usa o modo vetorial; se surgir barcode em XLSX, a proposta é imagem na célula (não fonte). Removem-se as dependências da fase 10 nas fases 8 (verificação das fontes) e 9 (XLSX com fonte) | RF-BC-OWN-01..06 suspensos; `render: "font"` continua aceito no `.nrep` com aviso |
 
 ## Pendentes
 

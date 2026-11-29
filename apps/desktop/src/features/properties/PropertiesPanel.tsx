@@ -6,6 +6,7 @@ import { draftElement, findElement, useReport } from '../../state/reportStore';
 import { useUi } from '../../state/uiStore';
 import { dialogs } from '../../infra/dialogs';
 import { ExpressionField } from './ExpressionEditor';
+import { FontSelect } from '../../components/FontSelect';
 import { LOCALES, t, useI18n, type MessageKey } from '../../i18n';
 import { formatOptions } from '../../domain/formats';
 import { BarcodeMain, BarcodeMultiSection, BarcodeSections } from '../barcode/BarcodeProps';
@@ -47,7 +48,6 @@ function useElementEditor(id: string) {
 
 function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
   const edit = useElementEditor(el.id);
-  const fonts = useUi((s) => s.info?.fonts) ?? NO_FONTS;
   const report = useReport((s) => s.report);
   const queries = report.dataSources.flatMap((d) => d.queries.map((q) => q.name));
   const setStyle = <K extends keyof Style>(k: K, v: Style[K]) => edit(`style.${k}`, (e) => void (e.style[k] = v as never));
@@ -137,8 +137,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
       {textual && (
         <Section title={t('props.text')}>
           <Field label={t('props.font')}>
-            <input list="font-list" value={el.style.fontFamily} onChange={(e) => setStyle('fontFamily', e.target.value)} />
-            <datalist id="font-list">{fonts.map((f) => <option key={f} value={f} />)}</datalist>
+            <FontSelect value={el.style.fontFamily} ariaLabel={t('props.font')} onChange={(v) => v && setStyle('fontFamily', v)} />
           </Field>
           <div className="grid2">
             <Field label={t('props.fontSize')}><NumberInput value={el.style.fontSize} step={0.5} min={4} onCommit={(v) => setStyle('fontSize', v)} /></Field>

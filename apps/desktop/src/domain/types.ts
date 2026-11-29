@@ -432,3 +432,10 @@ export interface ExtensionValidationReport {
   valid: boolean;
   extension: ExtensionInfo;
 }
+
+export interface InstallReport {
+  installed: boolean;
+  path?: string;
+  replaced: boolean;
+  validation: ExtensionValidationReport;
+}
