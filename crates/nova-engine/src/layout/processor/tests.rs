@@ -414,3 +414,107 @@ fn incomplete_chart_renders_placeholder_without_querying_data() {
     let doc = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap();
     assert!(doc.page_svg(0).unwrap().starts_with("<svg"));
 }
+
+/// Gráfico na banda Detail filtrado pela linha corrente (`Parent.regiao`).
+fn detail_chart(kind: &str, extra_values: usize) -> (ReportDefinition, DataContext) {
+    let additional: Vec<String> = (0..extra_values).map(|_| r#"{"field":"valor","aggregate":"max"}"#.to_string()).collect();
+    let json = format!(r##"{{
+      "meta": {{ "title": "Detail", "paperSize": "A4" }},
+      "dataSources": [{{ "id": "ds", "provider": "sqlite", "options": {{"path": "x.db"}},
+                        "queries": [{{ "name": "Regioes", "sql": "x" }}, {{ "name": "Pedidos", "sql": "y" }}] }}],
+      "bands": [{{ "type": "detail", "height": 40, "dataSource": "Regioes", "elements": [
+          {{ "id": "g", "type": "chart", "chartType": "{kind}", "dataSource": "Pedidos",
+             "categoryField": "{cat}", "valueField": "valor", "aggregate": "sum", "dataLabels": true,
+             "additionalValues": [{}], "rowFilter": "Fields.regiao == Parent.regiao",
+             "x": 0, "y": 0, "width": 90, "height": 38 }} ]}}]
+    }}"##, additional.join(","), cat = if ChartType::ALL.iter().any(|k| serde_json::to_string(k).unwrap() == format!("\"{kind}\"") && k.numeric_category()) { "x" } else { "mes" });
+    let def = ReportDefinition::from_json(&json).unwrap();
+    let mut regions = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text)]);
+    for r in ["Sul", "Norte", "Leste", "Sul"] {
+        regions.push_row(vec![CellValue::Text(r.into())]);
+    }
+    let mut orders = DataFrameBuilder::new(vec![
+        ("regiao".into(), ColumnKind::Text), ("mes".into(), ColumnKind::Text), ("x".into(), ColumnKind::Int), ("valor".into(), ColumnKind::Float),
+    ]);
+    for (r, m, x, v) in [("Sul", "Jan", 1, 10.), ("Sul", "Fev", 2, 5.), ("Norte", "Jan", 1, 7.), ("Norte", "Fev", 2, 2.), ("Leste", "Jan", 1, 3.), ("Oeste", "Jan", 1, 99.)] {
+        orders.push_row(vec![CellValue::Text(r.into()), CellValue::Text(m.into()), CellValue::Int(x), CellValue::Float(v)]);
+    }
+    let mut ctx = DataContext::default();
+    ctx.datasets.insert("Regioes".into(), regions.finish().unwrap());
+    ctx.datasets.insert("Pedidos".into(), orders.finish().unwrap());
+    (def, ctx)
+}
+
+fn chart_images(out: &RenderedReport) -> Vec<(String, String)> {
+    out.flow_bands.iter().flat_map(|b| &b.elements).filter_map(|e| match e {
+        RenderedElement::Image { virtual_path, .. } => Some((virtual_path.clone(), String::from_utf8(out.assets[virtual_path].clone()).unwrap())),
+        _ => None,
+    }).collect()
+}
+
+#[test]
+fn detail_chart_is_filtered_by_parent_row_and_cached_per_value() {
+    let (def, ctx) = detail_chart("column", 0);
+    def.ensure_valid().unwrap();
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let images = chart_images(&out);
+    assert_eq!(images.len(), 4, "uma imagem por linha da banda");
+    // Sul, Norte e Leste: três imagens diferentes; a 2ª linha "Sul" reaproveita a 1ª.
+    let distinct: std::collections::BTreeSet<_> = images.iter().map(|i| &i.0).collect();
+    assert_eq!(distinct.len(), 3);
+    assert_eq!(images[0].0, images[3].0);
+    // Totais por mês de cada região, conferidos contra os dados de entrada (Oeste nunca aparece).
+    for (svg, expected) in [(&images[0].1, ["10", "5"]), (&images[1].1, ["7", "2"])] {
+        for value in expected {
+            assert!(svg.contains(&format!(">{value}<")), "{value}: {svg}");
+        }
+        assert!(!svg.contains(">99<"));
+    }
+    assert!(images[2].1.contains(">3<") && !images[2].1.contains("Fev"));
+}
+
+#[test]
+fn every_chart_type_renders_in_detail_bound_by_parent() {
+    for kind in ChartType::ALL {
+        let name = serde_json::to_string(&kind).unwrap().trim_matches('"').to_string();
+        let extra = kind.value_roles().map_or(0, |r| r.len() - 1);
+        let (def, ctx) = detail_chart(&name, extra);
+        def.ensure_valid().unwrap_or_else(|e| panic!("{kind:?}: {e:?}"));
+        let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+        assert!(out.warnings.is_empty(), "{kind:?}: {:?}", out.warnings);
+        let images = chart_images(&out);
+        // Com uma série, 100% empilhado dá 100% em toda categoria: Sul e Norte (Jan e Fev) geram
+        // o mesmo SVG, deduplicado pelo conteúdo; Leste (só Jan) continua diferente.
+        let expected = if matches!(kind, ChartType::PercentColumn | ChartType::PercentBar | ChartType::PercentArea) { 2 } else { 3 };
+        assert_eq!(images.iter().map(|i| &i.0).collect::<std::collections::BTreeSet<_>>().len(), expected, "{kind:?}");
+        let doc = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap();
+        assert!(doc.to_pdf().unwrap().starts_with(b"%PDF"), "{kind:?}");
+    }
+}
+
+/// Custo do filtro com `Parent` (opção A): cada valor distinto da banda filtra o dataset do
+/// gráfico inteiro uma vez. Rode com `cargo test -p nova-engine --release -- --ignored detail_parent_cost --nocapture`.
+#[test]
+#[ignore]
+fn detail_parent_cost() {
+    let mut regions = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text)]);
+    let mut orders = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text), ("mes".into(), ColumnKind::Text), ("valor".into(), ColumnKind::Float)]);
+    let (bands, rows) = (200, 20_000);
+    for r in 0..bands {
+        regions.push_row(vec![CellValue::Text(format!("R{r}"))]);
+    }
+    for i in 0..rows {
+        orders.push_row(vec![CellValue::Text(format!("R{}", i % bands)), CellValue::Text(format!("M{}", i % 12)), CellValue::Float(i as f64)]);
+    }
+    let (def, _) = detail_chart("column", 0);
+    let mut ctx = DataContext::default();
+    ctx.datasets.insert("Regioes".into(), regions.finish().unwrap());
+    ctx.datasets.insert("Pedidos".into(), orders.finish().unwrap());
+    let started = std::time::Instant::now();
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    let elapsed = started.elapsed();
+    let bytes: usize = out.assets.values().map(Vec::len).sum();
+    println!("{bands} linhas na banda × {rows} linhas no gráfico: {elapsed:?}, {} imagens, {bytes} bytes de SVG", out.assets.len());
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+}

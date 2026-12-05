@@ -2,6 +2,8 @@
 //!
 //! Variáveis disponíveis nas expressões:
 //! * `Fields.<coluna>` — linha corrente do dataset;
+//! * `Parent.<coluna>` — no filtro de registros de um gráfico, a linha corrente da banda onde o
+//!   gráfico está (ex.: `Fields.regiao == Parent.regiao` numa banda Detail); vazio fora dele;
 //! * `Params.<nome>` — parâmetros do relatório (array quando o parâmetro aceita vários valores);
 //! * `ParamLabels.<nome>` (ou `Params.<nome>.Label`) — rótulo dos valores escolhidos, no mesmo formato de `Params`;
 //! * `Group.Sum_<coluna>` / `Group.Count` — agregados do escopo atual (grupo ou relatório);
@@ -98,6 +100,8 @@ pub struct FormulaEngine {
     cache: HashMap<String, AST>,
     state: Rc<RefCell<EvalState>>,
     fields: Map,
+    /// Linha da banda que contém o elemento, exposta como `Parent` (filtro de gráfico).
+    parent: Map,
     group: Map,
     params: Map,
     param_labels: Map,
@@ -136,7 +140,7 @@ impl FormulaEngine {
             report.insert(key.into(), String::new().into());
         }
 
-        Self { engine, cache: HashMap::new(), state, fields: Map::new(), group: Map::new(), params, param_labels, report }
+        Self { engine, cache: HashMap::new(), state, fields: Map::new(), parent: Map::new(), group: Map::new(), params, param_labels, report }
     }
 
     /// Metadados do relatório expostos em `Report.<chave>` (ex.: `Author`, `FileName`).
@@ -170,6 +174,27 @@ impl FormulaEngine {
         drop(st);
         self.refresh_group();
         self.fields.clear();
+    }
+
+    /// Copia a linha corrente (`Fields`) para `Parent`, antes de trocar para o dataset de um gráfico.
+    pub fn capture_parent(&mut self) {
+        self.parent = self.fields.clone();
+    }
+
+    pub fn clear_parent(&mut self) {
+        self.parent.clear();
+    }
+
+    /// Valor de `Fields.<campo>` na linha corrente, como texto estável (chave de cache).
+    pub fn field_key(&self, field: &str) -> String {
+        self.fields.get(field).map_or_else(|| "()".to_string(), |v| format!("{}:{v}", v.type_name()))
+    }
+
+    /// Todos os campos da linha corrente, em ordem estável (chave de cache sem campos conhecidos).
+    pub fn fields_key(&self) -> String {
+        let mut keys: Vec<_> = self.fields.keys().collect();
+        keys.sort();
+        keys.iter().map(|k| format!("{k}={}", self.field_key(k))).collect::<Vec<_>>().join("\u{1}")
     }
 
     /// Posição corrente (fatia, linha) para salvar/restaurar o contexto.
@@ -239,6 +264,7 @@ impl FormulaEngine {
         let ast = &self.cache[expr];
         let mut scope = Scope::new();
         scope.push_constant("Fields", self.fields.clone());
+        scope.push_constant("Parent", self.parent.clone());
         scope.push_constant("Params", self.params.clone());
         scope.push_constant("ParamLabels", self.param_labels.clone());
         scope.push_constant("Group", self.group.clone());
