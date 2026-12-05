@@ -68,6 +68,10 @@ export function galleryPosition(trigger: Pick<DOMRect, 'left' | 'bottom'>, viewp
   };
 }
 
+/** Início do arraste de um bloco da galeria: o canvas cria o gráfico com este `chartType` no drop. */
+export const chartDragStart = (type: ChartType, label: string) => (e: React.DragEvent) =>
+  beginDrag(e, { elementType: 'chart', chartType: type, label });
+
 /**
  * Bloco da galeria. A classe `chart-choice` libera a quebra de linha (a regra global
  * `button { white-space: nowrap }` vale para o resto da ribbon) e fixa o tamanho do bloco;
@@ -129,7 +133,7 @@ export function InsertChartMenu({ disabled }: { disabled: boolean }) {
             {CHART_FAMILIES[family].map(type => {
               const label = tr(`chart.${type}`);
               return <ChartChoice key={type} type={type} label={label}
-                onDragStart={e => beginDrag(e, { elementType: 'chart', chartType: type, label })}
+                onDragStart={chartDragStart(type, label)}
                 onDragEnd={() => { endDrag(); setOpen(false); }}
                 onPick={() => { insertElement('chart', { chartType: type }); setOpen(false); trigger.current?.focus(); }} />;
             })}
