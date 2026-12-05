@@ -398,6 +398,6 @@ textarea.sql { resize: vertical; line-height: 1.4; }
 /* A regra global `button { white-space: nowrap }` fica para o resto da ribbon; aqui o rótulo quebra em até duas linhas. */
 .chart-choices .chart-choice { display: grid; grid-template-rows: 35px minmax(0, 1fr); justify-items: center; align-items: start; gap: 3px; min-width: 0; height: 100%; padding: 5px 4px 4px; font-size: 10.5px; line-height: 1.2; white-space: normal; }
 .chart-choices .chart-choice:hover:not(:disabled), .chart-choices .chart-choice:focus-visible { background: var(--accent-soft); }
-.chart-choice-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; text-align: center; white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+.chart-choice-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; text-align: center; white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .chart-choices svg { color: var(--accent); max-width: 100%; }
 @media (max-width: 380px) { .chart-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

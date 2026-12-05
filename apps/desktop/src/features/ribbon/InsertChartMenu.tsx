@@ -100,11 +100,15 @@ export function InsertChartMenu({ disabled }: { disabled: boolean }) {
     };
     document.addEventListener('mousedown', outside);
     document.addEventListener('focusin', outside);
+    // A posição vem do rect lido no render; ao redimensionar, fecha em vez de ficar fora do lugar.
+    const resize = () => setOpen(false);
     document.addEventListener('keydown', escape);
+    window.addEventListener('resize', resize);
     return () => {
       document.removeEventListener('mousedown', outside);
       document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', resize);
     };
   }, [open, disabled]);
 
