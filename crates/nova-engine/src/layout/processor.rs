@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -39,6 +40,29 @@ pub struct ReportProcessor<'a> {
     barcode_cache: HashMap<String, Result<BarcodePlot, EncodeError>>,
     /// Cada gráfico usa toda a sua consulta, inclusive em bandas repetidas.
     chart_assets: HashMap<String, Option<String>>,
+    /// Variações distintas (chaves de `Parent`) já desenhadas por gráfico, limitadas a
+    /// [`MAX_CHART_VARIANTS`].
+    chart_variants: HashMap<String, usize>,
+    /// Índice do caminho rápido `Fields.x == Parent.y` por gráfico (`None`: filtro sem índice).
+    chart_index: HashMap<String, Option<Rc<ChartIndex>>>,
+    /// Avisos de gráfico já emitidos por (elemento, código): posição em `warnings`, contagem e texto.
+    chart_warnings: HashMap<(String, &'static str), (usize, usize, String)>,
+    /// Banda em processamento (avisos de `Parent` fora da Detail).
+    band_type: Option<BandType>,
+    /// Preview mostra o quadro de erro no lugar do gráfico; a exportação deixa o espaço vazio
+    /// (a mensagem pode citar campos e consultas internos) e mantém só o aviso.
+    preview: bool,
+}
+
+/// Teto de imagens distintas de um mesmo gráfico vinculado por `Parent` (ex.: um por cliente na
+/// Detail). Acima dele as linhas seguintes ficam sem gráfico, com um aviso: protege preview e
+/// memória quando a chave é única por linha. ~2–5 KB de SVG por imagem → até ~2,5 MB.
+pub const MAX_CHART_VARIANTS: usize = 500;
+
+/// Dataset do gráfico indexado pelos campos de `Fields.x == Parent.y`.
+struct ChartIndex {
+    df: DataFrame,
+    rows: HashMap<Vec<String>, Vec<polars::prelude::IdxSize>>,
 }
 
 impl<'a> ReportProcessor<'a> {
@@ -67,7 +91,18 @@ impl<'a> ReportProcessor<'a> {
             symbologies: HashMap::new(),
             barcode_cache: HashMap::new(),
             chart_assets: HashMap::new(),
+            chart_variants: HashMap::new(),
+            chart_index: HashMap::new(),
+            chart_warnings: HashMap::new(),
+            band_type: None,
+            preview: false,
         }
+    }
+
+    /// Render de preview: erros de dados do gráfico aparecem como quadro no lugar do gráfico.
+    pub fn with_preview(mut self, preview: bool) -> Self {
+        self.preview = preview;
+        self
     }
 
     /// Codificador de barcodes (extensões). Sem ele, barcodes viram placeholder com aviso.
@@ -207,6 +242,7 @@ impl<'a> ReportProcessor<'a> {
 
     /// Avalia uma banda no contexto corrente. Retorna `None` se invisível.
     fn render_band(&mut self, band: &Band) -> Option<RenderedBand> {
+        self.band_type = Some(band.band_type);
         if let Some(v) = &band.visible {
             match self.engine.eval_bool(v) {
                 Ok(false) => return None,
@@ -361,6 +397,23 @@ impl<'a> ReportProcessor<'a> {
         }
     }
 
+    /// Aviso de gráfico deduplicado por (elemento, código): repetições por linha ou por valor de
+    /// `Parent` viram uma contagem no primeiro aviso.
+    fn chart_warn(&mut self, id: &str, code: &'static str, message: &str) {
+        if let Some((index, count, first)) = self.chart_warnings.get_mut(&(id.to_string(), code)) {
+            *count += 1;
+            let text = format!("{id}: {first} {}", super::chart::occurrences(*count));
+            if let Some(slot) = self.warnings.get_mut(*index) {
+                *slot = text;
+            }
+            return;
+        }
+        if self.warnings.len() < 200 {
+            self.chart_warnings.insert((id.to_string(), code), (self.warnings.len(), 1, message.to_string()));
+            self.warnings.push(format!("{id}: {message}"));
+        }
+    }
+
     fn warn(&mut self, id: &str, e: impl std::fmt::Display) {
         let msg = format!("{id}: {e}");
         if !self.warnings.contains(&msg) && self.warnings.len() < 200 {
@@ -486,8 +539,11 @@ impl<'a> ReportProcessor<'a> {
             ElementKind::Barcode(spec) => Some((self.render_barcode(el, spec), bottom)),
             ElementKind::Chart(spec) => {
                 // Com `Parent.<campo>` no filtro, o gráfico depende da linha da banda: a chave do
-                // cache inclui os valores desses campos (linhas com o mesmo valor reaproveitam a imagem).
-                let key = match super::chart::parent_fields(&spec.row_filter) {
+                // cache inclui os valores desses campos (linhas com o mesmo valor reaproveitam a
+                // imagem). Os demais nomes do filtro (Fields, Group, Report, Params, agregações)
+                // são avaliados sobre o dataset do gráfico e não variam entre linhas da banda.
+                let parent = super::chart::parent_fields(&spec.row_filter);
+                let key = match &parent {
                     None => el.id.clone(),
                     Some(fields) if fields.is_empty() => format!("{}\u{1}{}", el.id, self.engine.fields_key()),
                     Some(fields) => {
@@ -498,21 +554,31 @@ impl<'a> ReportProcessor<'a> {
                 let virtual_path = if let Some(cached) = self.chart_assets.get(&key) {
                     cached.clone()
                 } else {
+                    if parent.is_some() {
+                        let variants = self.chart_variants.entry(el.id.clone()).or_default();
+                        if *variants >= MAX_CHART_VARIANTS {
+                            let message = super::chart::notice("chartTooManyVariants", &MAX_CHART_VARIANTS.to_string());
+                            self.chart_warn(&el.id, "chartTooManyVariants", &message);
+                            return None;
+                        }
+                        *variants += 1;
+                        self.check_parent(&el.id, parent.as_deref().unwrap_or_default());
+                    }
                     let svg = if spec.is_incomplete() {
-                        super::chart::placeholder(spec, el.width, el.height)
+                        Some(super::chart::placeholder(spec, el.width, el.height))
                     } else {
-                        match self.chart_dataset(spec)
-                            .and_then(|df| super::chart::draw(spec, &df, el.width, el.height).map_err(|e| e.to_string()))
+                        match self.chart_dataset(&el.id, spec)
+                            .and_then(|df| super::chart::draw(spec, &df, el.width, el.height).map_err(|e| (e.code(), e.to_string())))
                         {
-                            Ok(svg) => svg,
-                            Err(message) => {
-                                self.warn(&el.id, &message);
-                                super::chart::error_box(spec, el.width, el.height, &message)
+                            Ok(svg) => Some(svg),
+                            Err((code, message)) => {
+                                self.chart_warn(&el.id, code, &message);
+                                self.preview.then(|| super::chart::error_box(spec, el.width, el.height, &message))
                             }
                         }
                     };
-                    let path = self.assets.resolve(&format!("data:image/svg+xml,{svg}"))
-                        .map_err(|e| self.warn(&el.id, e)).ok();
+                    let path = svg.and_then(|svg| self.assets.resolve(&format!("data:image/svg+xml,{svg}"))
+                        .map_err(|e| self.warn(&el.id, e)).ok());
                     self.chart_assets.insert(key, path.clone());
                     path
                 }?;
@@ -526,23 +592,108 @@ impl<'a> ReportProcessor<'a> {
         }
     }
 
-    fn chart_dataset(&mut self, spec: &nova_domain::report::ChartSpec) -> Result<DataFrame, String> {
-        let df = self.data.dataset(&spec.data_source).map_err(|e| e.to_string())?.clone();
-        if spec.row_filter.trim().is_empty() { return Ok(df); }
+    /// Avisos de `Parent` sem linha de banda, fora da Detail ou com campo inexistente.
+    fn check_parent(&mut self, id: &str, fields: &[String]) {
+        if !self.engine.has_fields() {
+            let message = super::chart::notice("chartParentNoRow", "");
+            self.chart_warn(id, "chartParentNoRow", &message);
+            return;
+        }
+        match self.band_type {
+            Some(BandType::Detail | BandType::GroupHeader | BandType::GroupFooter) | None => {}
+            Some(other) => {
+                let row = super::chart::which_row(other == BandType::ReportFooter);
+                let message = super::chart::notice("chartParentOutsideDetail", row);
+                self.chart_warn(id, "chartParentOutsideDetail", &message);
+            }
+        }
+        for field in fields {
+            if !self.engine.has_field(field) {
+                let message = super::chart::notice("chartParentField", field);
+                self.chart_warn(id, "chartParentField", &message);
+            }
+        }
+    }
 
+    fn chart_dataset(&mut self, id: &str, spec: &nova_domain::report::ChartSpec) -> Result<DataFrame, (&'static str, String)> {
+        let df = self.data.dataset(&spec.data_source).map_err(|e| ("chartDataset", e.to_string()))?.clone();
+        if spec.row_filter.trim().is_empty() { return Ok(df); }
+        // Caminho rápido: `Fields.x == Parent.y [&& resto]` usa o índice do dataset por `x`.
+        if let Some(plan) = super::chart::plan_filter(&spec.row_filter) {
+            let parent_key: Option<Vec<String>> = plan.keys.iter().map(|(_, p)| self.engine.equality_key(p)).collect();
+            if let (Some(index), Some(parent_key)) = (self.chart_index(id, &df, &plan), parent_key) {
+                let rows = index.rows.get(&parent_key).cloned().unwrap_or_default();
+                return self.filter_rows(&index.df, Some(rows), &plan.rest);
+            }
+        }
+        self.filter_rows(&df, None, &spec.row_filter)
+    }
+
+    /// Índice do dataset do gráfico pelos campos `x` do plano, construído uma vez por elemento.
+    /// `None` se algum campo não existir ou tiver valor sem chave estável (avaliação linha a linha).
+    fn chart_index(&mut self, id: &str, df: &DataFrame, plan: &super::chart::FilterPlan) -> Option<Rc<ChartIndex>> {
+        if let Some(cached) = self.chart_index.get(id) {
+            return cached.clone();
+        }
+        let index = (|| {
+            if plan.keys.iter().any(|(f, _)| df.column(f).is_err()) {
+                return None;
+            }
+            let ((start, len), current) = self.engine.position();
+            self.engine.set_dataset(Some(df.clone()));
+            let mut rows: HashMap<Vec<String>, Vec<polars::prelude::IdxSize>> = HashMap::new();
+            let mut ok = true;
+            for row in 0..df.height() {
+                self.engine.set_row(Some(row));
+                match plan.keys.iter().map(|(f, _)| self.engine.equality_key(f)).collect::<Option<Vec<_>>>() {
+                    Some(key) => rows.entry(key).or_default().push(row as polars::prelude::IdxSize),
+                    None => { ok = false; break; }
+                }
+            }
+            self.engine.set_dataset(self.main.clone());
+            self.engine.set_range(start, len);
+            self.engine.set_row(current);
+            ok.then(|| Rc::new(ChartIndex { df: df.clone(), rows }))
+        })();
+        self.chart_index.insert(id.to_string(), index.clone());
+        index
+    }
+
+    /// Aplica `filter` às linhas `rows` (todas, se `None`) do dataset do gráfico. O contexto é o
+    /// dataset inteiro (Group, agregações e RECORD_NUMBER iguais com ou sem índice), com `Parent`
+    /// = linha corrente da banda; ao final o contexto do relatório é restaurado.
+    fn filter_rows(&mut self, df: &DataFrame, rows: Option<Vec<polars::prelude::IdxSize>>, filter: &str) -> Result<DataFrame, (&'static str, String)> {
+        let take = |rows: Vec<polars::prelude::IdxSize>| {
+            df.take(&polars::prelude::IdxCa::from_vec("linhas".into(), rows)).map_err(|e| ("chartFilter", e.to_string()))
+        };
+        if filter.trim().is_empty() {
+            return rows.map_or_else(|| Ok(df.clone()), take);
+        }
+        let candidates: Vec<polars::prelude::IdxSize> = rows.unwrap_or_else(|| (0..df.height() as polars::prelude::IdxSize).collect());
         let ((start, len), current) = self.engine.position();
         self.engine.capture_parent();
         self.engine.set_dataset(Some(df.clone()));
-        let mask: Result<polars::prelude::BooleanChunked, String> = (0..df.height()).map(|row| {
-            self.engine.set_row(Some(row));
-            let value = self.engine.eval(&spec.row_filter).map_err(|e| super::chart::filter_error(row + 1, &e.to_string()))?;
-            value.as_bool().map_err(|_| super::chart::filter_error(row + 1, ""))
-        }).collect();
+        let mut kept = Vec::with_capacity(candidates.len());
+        let mut failure = None;
+        for &row in &candidates {
+            self.engine.set_row(Some(row as usize));
+            match self.engine.eval(filter) {
+                Ok(value) => match value.as_bool() {
+                    Ok(true) => kept.push(row),
+                    Ok(false) => {}
+                    Err(_) => { failure = Some(super::chart::filter_error(row as usize + 1, "")); break; }
+                },
+                Err(e) => { failure = Some(super::chart::filter_error(row as usize + 1, &e.to_string())); break; }
+            }
+        }
         self.engine.clear_parent();
         self.engine.set_dataset(self.main.clone());
         self.engine.set_range(start, len);
         self.engine.set_row(current);
-        df.filter(&mask?).map_err(|e| e.to_string())
+        if let Some(message) = failure {
+            return Err(("chartFilter", message));
+        }
+        take(kept)
     }
 
     /// Tabelas usam seu próprio dataset; o contexto do relatório é restaurado ao final.

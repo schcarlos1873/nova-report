@@ -144,3 +144,18 @@ fn report_info_and_user_name() {
     assert_eq!(e.eval_string("Report.ExecutionTime").unwrap().len(), 19);
     assert!(e.eval("USER_NAME()").is_ok());
 }
+
+#[test]
+fn equality_semantics_used_by_the_chart_filter_index() {
+    // O índice do filtro `Fields.x == Parent.y` precisa reproduzir o `==` do Rhai.
+    let mut e = engine();
+    e.set_row(Some(0));
+    for (expr, expected) in [("1 == 1.0", true), ("1 == \"1\"", false), ("Fields.nao_existe == ()", true), ("Fields.qtd == 1.0", true), ("Parent.x == ()", true)] {
+        assert_eq!(e.eval_bool(expr).unwrap(), expected, "{expr}");
+    }
+    assert_eq!(e.equality_key("qtd"), Some("n:1".into()));
+    assert_eq!(e.equality_key("cliente"), Some("s:Ana".into()));
+    assert_eq!(e.equality_key("nao_existe"), Some("u".into()));
+    e.set_row(Some(1));
+    assert_eq!(e.equality_key("valor"), Some("n:20".into()), "20.0 e 20 têm a mesma chave");
+}

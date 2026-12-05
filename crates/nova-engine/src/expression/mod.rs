@@ -3,7 +3,9 @@
 //! Variáveis disponíveis nas expressões:
 //! * `Fields.<coluna>` — linha corrente do dataset;
 //! * `Parent.<coluna>` — no filtro de registros de um gráfico, a linha corrente da banda onde o
-//!   gráfico está (ex.: `Fields.regiao == Parent.regiao` numa banda Detail); vazio fora dele;
+//!   gráfico está (ex.: `Fields.regiao == Parent.regiao` numa banda Detail); vazio fora dele.
+//!   Nesse filtro, `Fields`, `Group`, `Report.RecordCount` e as funções de agregação referem-se
+//!   ao dataset do gráfico (iguais em todas as linhas da banda); só `Parent` varia por linha;
 //! * `Params.<nome>` — parâmetros do relatório (array quando o parâmetro aceita vários valores);
 //! * `ParamLabels.<nome>` (ou `Params.<nome>.Label`) — rótulo dos valores escolhidos, no mesmo formato de `Params`;
 //! * `Group.Sum_<coluna>` / `Group.Count` — agregados do escopo atual (grupo ou relatório);
@@ -188,6 +190,35 @@ impl FormulaEngine {
     /// Valor de `Fields.<campo>` na linha corrente, como texto estável (chave de cache).
     pub fn field_key(&self, field: &str) -> String {
         self.fields.get(field).map_or_else(|| "()".to_string(), |v| format!("{}:{v}", v.type_name()))
+    }
+
+    /// Chave da igualdade `==` do Rhai para `Fields.<campo>` na linha corrente: inteiros e reais no
+    /// mesmo espaço (`1 == 1.0`), textos, lógicos e vazio (campo ausente é `()`). `None` para
+    /// valores sem chave estável (NaN, listas...), que exigem avaliar o filtro linha a linha.
+    pub fn equality_key(&self, field: &str) -> Option<String> {
+        let v = self.fields.get(field).cloned().unwrap_or(Dynamic::UNIT);
+        if v.is_unit() {
+            Some("u".into())
+        } else if let Ok(i) = v.as_int() {
+            Some(format!("n:{}", i as f64))
+        } else if let Ok(f) = v.as_float() {
+            (!f.is_nan()).then(|| format!("n:{}", if f == 0.0 { 0.0 } else { f }))
+        } else if let Ok(b) = v.as_bool() {
+            Some(format!("b:{b}"))
+        } else if v.is_string() {
+            Some(format!("s:{}", v.into_string().unwrap_or_default()))
+        } else {
+            None
+        }
+    }
+
+    /// Há uma linha corrente (`Fields` preenchido)?
+    pub fn has_fields(&self) -> bool {
+        !self.fields.is_empty()
+    }
+
+    pub fn has_field(&self, field: &str) -> bool {
+        self.fields.contains_key(field)
     }
 
     /// Todos os campos da linha corrente, em ordem estável (chave de cache sem campos conhecidos).

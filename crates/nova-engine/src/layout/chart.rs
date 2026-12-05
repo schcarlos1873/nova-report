@@ -334,7 +334,8 @@ fn aggregate(spec: &ChartSpec, df: &DataFrame) -> Result<ChartData, ChartError> 
     let (category_limit, members) = if kind.numeric_category() {
         (MAX_POINTS, Members::Points)
     } else if kind.single_series() {
-        (MAX_CATEGORIES, Members::Slices)
+        // Formas agrupam o excedente em "Outros (N)"; o limite só protege contra consultas enormes.
+        (MAX_POINTS, Members::Slices)
     } else {
         (MAX_CATEGORIES, Members::Categories)
     };
@@ -442,31 +443,208 @@ fn aggregate(spec: &ChartSpec, df: &DataFrame) -> Result<ChartData, ChartError> 
     })
 }
 
-/// Campos de `Parent.<campo>` usados no filtro do gráfico. `None`: o filtro não usa `Parent`;
-/// lista vazia: usa `Parent` de outra forma (ex.: `Parent["campo"]`) e depende da linha inteira.
-pub(super) fn parent_fields(filter: &str) -> Option<Vec<String>> {
-    if !filter.contains("Parent") {
+/// Filtro com literais de texto e comentários trocados por espaços, preservando as posições em
+/// bytes: a análise estrutural não confunde `"Parent.x"` ou `"a || b"` dentro de um texto.
+fn code_only(filter: &str) -> String {
+    let mut out = String::with_capacity(filter.len());
+    let mut chars = filter.chars().peekable();
+    let blank = |out: &mut String, c: char| out.extend(std::iter::repeat_n(' ', c.len_utf8()));
+    while let Some(c) = chars.next() {
+        match c {
+            '"' | '\'' | '`' => {
+                blank(&mut out, c);
+                while let Some(d) = chars.next() {
+                    blank(&mut out, d);
+                    if d == '\\' {
+                        if let Some(e) = chars.next() {
+                            blank(&mut out, e);
+                        }
+                    } else if d == c {
+                        break;
+                    }
+                }
+            }
+            '/' if chars.peek() == Some(&'/') => {
+                blank(&mut out, c);
+                for d in chars.by_ref() {
+                    if d == '\n' {
+                        out.push('\n');
+                        break;
+                    }
+                    blank(&mut out, d);
+                }
+            }
+            '/' if chars.peek() == Some(&'*') => {
+                blank(&mut out, c);
+                let mut prev = ' ';
+                for d in chars.by_ref() {
+                    blank(&mut out, d);
+                    if prev == '*' && d == '/' {
+                        break;
+                    }
+                    prev = d;
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// `<root> . <campo>` (espaços permitidos) no início de `s`: devolve o campo e o resto.
+fn access<'a>(s: &'a str, root: &str) -> Option<(&'a str, &'a str)> {
+    let rest = s.strip_prefix(root)?;
+    if rest.chars().next().is_some_and(ident_char) {
         return None;
     }
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix("?.").or_else(|| rest.strip_prefix('.'))?.trim_start();
+    let end = rest.find(|c: char| !ident_char(c)).unwrap_or(rest.len());
+    (end > 0).then(|| (&rest[..end], &rest[end..]))
+}
+
+/// Campos de `Parent.<campo>` usados no filtro do gráfico. `None`: o filtro não usa `Parent`;
+/// lista vazia: usa `Parent` de outra forma (ex.: `Parent["campo"]`) e depende da linha inteira.
+/// Literais de texto e comentários são ignorados; espaços em volta do ponto são aceitos.
+pub(super) fn parent_fields(filter: &str) -> Option<Vec<String>> {
+    let code = code_only(filter);
     let mut fields = BTreeSet::new();
     let mut found = false;
-    let mut rest = filter;
-    while let Some(at) = rest.find("Parent") {
-        let before = filter[..filter.len() - rest.len() + at].chars().next_back();
-        let after = &rest[at + "Parent".len()..];
-        rest = after;
-        if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+    for (at, _) in code.match_indices("Parent") {
+        let before = code[..at].chars().next_back();
+        if before.is_some_and(|c| ident_char(c) || c == '.') || code[at + 6..].starts_with(ident_char) {
             continue;
         }
         found = true;
-        let Some(name) = after.strip_prefix('.') else { return Some(vec![]) };
-        let name: String = name.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-        if name.is_empty() {
-            return Some(vec![]);
+        match access(&code[at..], "Parent") {
+            Some((name, _)) => {
+                fields.insert(name.to_string());
+            }
+            None => return Some(vec![]),
         }
-        fields.insert(name);
     }
     found.then(|| fields.into_iter().collect())
+}
+
+/// Caminho rápido do filtro: conjunção (`&&`) com ao menos um `Fields.x == Parent.y`.
+/// O gráfico indexa seu dataset por `x` uma vez; por linha da banda só o subconjunto da chave
+/// avalia o `resto` (os demais termos), em vez de todas as linhas do dataset.
+#[derive(Debug, PartialEq)]
+pub(super) struct FilterPlan {
+    /// (campo do gráfico, campo da linha da banda)
+    pub keys: Vec<(String, String)>,
+    /// Demais termos da conjunção, prontos para avaliar (vazio = nenhum).
+    pub rest: String,
+}
+
+pub(super) fn plan_filter(filter: &str) -> Option<FilterPlan> {
+    let code = code_only(filter);
+    let bytes = code.as_bytes();
+    let (mut depth, mut start, mut parts) = (0i32, 0usize, vec![]);
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b'|' | b';' if depth == 0 => return None,
+            b'&' if depth == 0 => {
+                if bytes.get(i + 1) != Some(&b'&') {
+                    return None;
+                }
+                parts.push((start, i));
+                start = i + 2;
+                i += 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if depth != 0 {
+        return None;
+    }
+    parts.push((start, bytes.len()));
+    let (mut keys, mut rest) = (vec![], vec![]);
+    for (a, b) in parts {
+        let (masked, original) = (code[a..b].trim(), filter[a..b].trim());
+        match equality(masked) {
+            Some(pair) => keys.push(pair),
+            None if masked.is_empty() => return None,
+            None => rest.push(format!("({original})")),
+        }
+    }
+    (!keys.is_empty()).then(|| FilterPlan { keys, rest: rest.join(" && ") })
+}
+
+/// `Fields.x == Parent.y` ou `Parent.y == Fields.x`, com parênteses externos opcionais.
+fn equality(term: &str) -> Option<(String, String)> {
+    let mut t = term.trim();
+    while t.starts_with('(') && t.ends_with(')') && balanced(&t[1..t.len() - 1]) {
+        t = t[1..t.len() - 1].trim();
+    }
+    let (left, right) = t.split_once("==")?;
+    if right.starts_with('=') || right.contains("==") || left.ends_with(['!', '<', '>', '=']) {
+        return None;
+    }
+    let side = |s: &str, root: &str| access(s.trim(), root).filter(|(_, rest)| rest.trim().is_empty()).map(|(f, _)| f.to_string());
+    let (l, r) = (left.trim(), right.trim());
+    if let (Some(f), Some(p)) = (side(l, "Fields"), side(r, "Parent")) {
+        return Some((f, p));
+    }
+    side(r, "Fields").zip(side(l, "Parent"))
+}
+
+fn balanced(s: &str) -> bool {
+    let mut depth = 0i32;
+    for c in s.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
+/// Avisos que não são erro de dados do gráfico (código estável, texto no idioma do relatório).
+pub(super) fn notice(code: &str, detail: &str) -> String {
+    match (code, fmt::locale()) {
+        ("chartParentNoRow", Locale::PtBr) => "Parent no filtro do gráfico precisa de uma linha de banda; o gráfico ficou sem dados (use-o na banda Detail ou de grupo)".into(),
+        ("chartParentNoRow", Locale::EnUs) => "Parent in the chart filter needs a band row; the chart has no data (place it in the Detail or a group band)".into(),
+        ("chartParentNoRow", Locale::EsEs) => "Parent en el filtro del gráfico necesita una fila de banda; el gráfico quedó sin datos (úselo en la banda Detail o de grupo)".into(),
+        ("chartParentOutsideDetail", Locale::PtBr) => format!("Parent no filtro do gráfico fora da banda Detail ou de grupo usa a linha {detail} do relatório"),
+        ("chartParentOutsideDetail", Locale::EnUs) => format!("Parent in a chart filter outside the Detail or a group band uses the report's {detail} row"),
+        ("chartParentOutsideDetail", Locale::EsEs) => format!("Parent en el filtro del gráfico fuera de la banda Detail o de grupo usa la fila {detail} del informe"),
+        ("chartParentField", Locale::PtBr) => format!("Parent.{detail} não existe na linha da banda; o filtro compara com vazio"),
+        ("chartParentField", Locale::EnUs) => format!("Parent.{detail} does not exist in the band row; the filter compares with empty"),
+        ("chartParentField", Locale::EsEs) => format!("Parent.{detail} no existe en la fila de la banda; el filtro compara con vacío"),
+        ("chartTooManyVariants", Locale::PtBr) => format!("mais de {detail} variações do gráfico por Parent; as demais linhas ficam sem gráfico (filtre a banda ou use um gráfico agregado)"),
+        ("chartTooManyVariants", Locale::EnUs) => format!("more than {detail} chart variations by Parent; the remaining rows have no chart (filter the band or use an aggregated chart)"),
+        ("chartTooManyVariants", Locale::EsEs) => format!("más de {detail} variaciones del gráfico por Parent; las demás filas quedan sin gráfico (filtre la banda o use un gráfico agregado)"),
+        _ => detail.to_string(),
+    }
+}
+
+/// Sufixo de aviso repetido: "(3 ocorrências)".
+pub(super) fn occurrences(n: usize) -> String {
+    match fmt::locale() {
+        Locale::PtBr => format!("({n} ocorrências)"),
+        Locale::EnUs => format!("({n} occurrences)"),
+        Locale::EsEs => format!("({n} ocurrencias)"),
+    }
+}
+
+/// "primeira"/"última" para [`notice`] de `chartParentOutsideDetail`.
+pub(super) fn which_row(last: bool) -> &'static str {
+    if last { l10n("última", "last", "última") } else { l10n("primeira", "first", "primera") }
 }
 
 /// Erro do filtro de registros, no idioma do relatório (`detail` vazio = resultado não booleano).
@@ -1549,7 +1727,9 @@ fn slices(spec: &ChartSpec, data: &ChartData) -> Result<Vec<(String, Option<f64>
     let keep: BTreeSet<usize> = ranked.into_iter().take(COLORS.len() - 1).collect();
     let rest: f64 = out.iter().enumerate().filter(|(i, _)| !keep.contains(i)).filter_map(|(_, s)| s.1).sum();
     let mut kept: Vec<_> = out.into_iter().enumerate().filter(|(i, _)| keep.contains(i)).map(|(_, s)| s).collect();
-    kept.push((l10n("Outros", "Others", "Otros").into(), (rest > 0.).then_some(rest)));
+    // "Outros (N)" com a quantidade agrupada: não se confunde com uma categoria real "Outros".
+    let count = data.categories.len() - (COLORS.len() - 1);
+    kept.push((format!("{} ({count})", l10n("Outros", "Others", "Otros")), (rest > 0.).then_some(rest)));
     Ok(kept)
 }
 
@@ -1958,7 +2138,7 @@ mod tests {
         assert_eq!(fills.len(), 12);
         assert_eq!(fills.iter().collect::<BTreeSet<_>>().len(), 12, "{fills:?}");
         let shown: Vec<_> = texts(&svg).into_iter().map(|t| t.3).collect();
-        assert!(shown.contains(&"Outros".to_string()) && !shown.contains(&"S01".to_string()) && shown.contains(&"S14".to_string()), "{shown:?}");
+        assert!(shown.contains(&"Outros (3)".to_string()) && !shown.contains(&"S01".to_string()) && shown.contains(&"S14".to_string()), "{shown:?}");
         // Outros = 1 + 2 + 3 = 6 de 105
         assert!(shown.contains(&"5,7%".to_string()), "{shown:?}");
     }
@@ -2046,6 +2226,54 @@ mod tests {
         assert_eq!(parent_fields("Fields.regiao == Parent.regiao && Parent.ano == Fields.ano"), Some(vec!["ano".into(), "regiao".into()]));
         assert_eq!(parent_fields("Fields.x == Parent[\"a b\"]"), Some(vec![]));
         assert_eq!(parent_fields("Fields.MyParent == 1"), None);
+    }
+
+    #[test]
+    fn parent_inside_literals_and_with_spaces() {
+        assert_eq!(parent_fields(r#"Fields.nome == "Parent.x""#), None);
+        assert_eq!(parent_fields("Fields.nome == 'Parent' // Parent.y"), None);
+        assert_eq!(parent_fields("Fields.regiao == Parent . regiao"), Some(vec!["regiao".into()]));
+        assert_eq!(parent_fields("Fields.a == Parent?.b && \"Parent.c\" != Fields.d"), Some(vec!["b".into()]));
+    }
+
+    #[test]
+    fn filter_plan_takes_only_safe_conjunctions() {
+        let plan = plan_filter("Fields.regiao == Parent.regiao && Fields.valor > Group.Sum_valor / 10").unwrap();
+        assert_eq!(plan.keys, [("regiao".to_string(), "regiao".to_string())]);
+        assert_eq!(plan.rest, "(Fields.valor > Group.Sum_valor / 10)");
+        let plan = plan_filter("(Parent . ano == Fields.ano) && Fields.regiao == Parent.regiao").unwrap();
+        assert_eq!(plan.keys.len(), 2);
+        assert!(plan.rest.is_empty());
+        // "||" no texto não impede; "||" fora do texto impede (precedência mudaria o sentido).
+        assert!(plan_filter(r#"Fields.r == Parent.r && Fields.s != "a || b""#).is_some());
+        for unsafe_filter in ["Fields.r == Parent.r || Fields.x", "Fields.r == Parent.r & true", "Fields.r != Parent.r",
+                              "Fields.r == Parent.r + 1", "Fields.valor > 0", "(Fields.r == Parent.r", "Fields.r == Parent.r; true"] {
+            assert!(plan_filter(unsafe_filter).is_none() || plan_filter(unsafe_filter).unwrap().keys.is_empty(), "{unsafe_filter}");
+        }
+        assert_eq!(plan_filter("Fields.r == Parent.r + 1"), None);
+    }
+
+    #[test]
+    fn real_category_named_others_and_more_than_32_slices() {
+        // Categoria real "Outros" convive com o agrupamento "Outros (N)".
+        let mut names: Vec<String> = (1..=13).map(|i| format!("S{i:02}")).collect();
+        names.push("Outros".into());
+        let values: Vec<f64> = (1..=14).map(f64::from).collect();
+        let df = df!("x" => &names, "y" => &values, "s" => vec!["a"; 14]).unwrap();
+        let svg = draw(&sample(ChartType::Pie, &["y"]), &df, 120., 80.).unwrap();
+        let shown: Vec<_> = texts(&svg).into_iter().map(|t| t.3).collect();
+        assert!(shown.contains(&"Outros".to_string()) && shown.contains(&"Outros (3)".to_string()), "{shown:?}");
+        // Formas aceitam mais de 32 categorias (agrupadas); colunas mantêm o limite.
+        let names: Vec<String> = (1..=40).map(|i| format!("C{i:02}")).collect();
+        let values: Vec<f64> = (1..=40).map(f64::from).collect();
+        let df = df!("x" => &names, "y" => &values, "s" => vec!["a"; 40]).unwrap();
+        for kind in [ChartType::Pie, ChartType::Doughnut, ChartType::Funnel, ChartType::Pyramid] {
+            let svg = draw(&sample(kind, &["y"]), &df, 120., 80.).unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+            assert!(svg.contains("Outros (29)"), "{kind:?}");
+        }
+        let mut column = sample(ChartType::Column, &["y"]);
+        column.series_field.clear();
+        assert_eq!(draw(&column, &df, 120., 80.).unwrap_err().code(), "chartTooManyMembers");
     }
 }
 

@@ -274,6 +274,7 @@ impl RenderService {
         raw_params: &HashMap<String, serde_json::Value>,
         base_dir: Option<PathBuf>,
         refresh: bool,
+        preview: bool,
     ) -> AppResult<(RenderedReport, DataContext, RenderStats)> {
         def.ensure_valid()?;
         let (data, mut stats) = self.load_data(def, raw_params, base_dir.as_deref(), refresh).await?;
@@ -281,7 +282,7 @@ impl RenderService {
         let start = Instant::now();
         let barcodes = self.barcodes.clone();
         let rendered = tokio::task::spawn_blocking(move || {
-            let processor = ReportProcessor::new(&def, &data2, base_dir.as_deref());
+            let processor = ReportProcessor::new(&def, &data2, base_dir.as_deref()).with_preview(preview);
             match barcodes {
                 Some(b) => processor.with_barcodes(b).process(),
                 None => processor.process(),
@@ -301,7 +302,7 @@ impl RenderService {
         refresh: bool,
     ) -> AppResult<PreviewResult> {
         let start = Instant::now();
-        let (rendered, _, mut stats) = self.render(def, raw_params, base_dir, refresh).await?;
+        let (rendered, _, mut stats) = self.render(def, raw_params, base_dir, refresh, true).await?;
         let compiler = self.compiler.clone();
         let page = rendered.page.clone();
         let (pages_svg, page_count, warnings, compile_ms) = tokio::task::spawn_blocking(move || {
@@ -363,7 +364,7 @@ impl RenderService {
             }
             ExportFormat::Pdf | ExportFormat::Typst => {
                 def.ensure_exportable()?;
-                let (rendered, _, _) = self.render(def, raw_params, base_dir, true).await?;
+                let (rendered, _, _) = self.render(def, raw_params, base_dir, true, false).await?;
                 if format == ExportFormat::Typst {
                     return Ok(TypstTranspiler::generate_source(&rendered).into_bytes());
                 }

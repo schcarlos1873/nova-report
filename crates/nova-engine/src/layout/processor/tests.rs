@@ -493,21 +493,30 @@ fn every_chart_type_renders_in_detail_bound_by_parent() {
     }
 }
 
-/// Custo do filtro com `Parent` (opção A): cada valor distinto da banda filtra o dataset do
-/// gráfico inteiro uma vez. Rode com `cargo test -p nova-engine --release -- --ignored detail_parent_cost --nocapture`.
+/// Custo do filtro com `Parent`. Cenário em `NOVA_COST_CASE`: `indexed` (200 linhas de banda ×
+/// 20 mil, índice), `evaluated` (o mesmo com "|| false", avaliação linha a linha) e `unique`
+/// (20 mil linhas de banda, chave única por linha, limitada a MAX_CHART_VARIANTS). Rode com
+/// `NOVA_COST_CASE=unique /usr/bin/time -l cargo test -p nova-engine --release --lib detail_parent_cost -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn detail_parent_cost() {
+    let case = std::env::var("NOVA_COST_CASE").unwrap_or_else(|_| "indexed".into());
+    let (bands, rows) = if case == "unique" { (20_000, 20_000) } else { (200, 20_000) };
     let mut regions = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text)]);
     let mut orders = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text), ("mes".into(), ColumnKind::Text), ("valor".into(), ColumnKind::Float)]);
-    let (bands, rows) = (200, 20_000);
     for r in 0..bands {
         regions.push_row(vec![CellValue::Text(format!("R{r}"))]);
     }
     for i in 0..rows {
         orders.push_row(vec![CellValue::Text(format!("R{}", i % bands)), CellValue::Text(format!("M{}", i % 12)), CellValue::Float(i as f64)]);
     }
-    let (def, _) = detail_chart("column", 0);
+    let (mut def, _) = detail_chart("column", 0);
+    if case == "evaluated" {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.row_filter = "(Fields.regiao == Parent.regiao) || false".into();
+    }
+    def.bands[0].height = 3.;
+    def.bands[0].elements[0].height = 2.;
     let mut ctx = DataContext::default();
     ctx.datasets.insert("Regioes".into(), regions.finish().unwrap());
     ctx.datasets.insert("Pedidos".into(), orders.finish().unwrap());
@@ -515,6 +524,113 @@ fn detail_parent_cost() {
     let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
     let elapsed = started.elapsed();
     let bytes: usize = out.assets.values().map(Vec::len).sum();
-    println!("{bands} linhas na banda × {rows} linhas no gráfico: {elapsed:?}, {} imagens, {bytes} bytes de SVG", out.assets.len());
-    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    println!("{case}: {bands} linhas na banda × {rows} linhas no gráfico: {elapsed:?}, {} imagens, {bytes} bytes de SVG, avisos {:?}", out.assets.len(), out.warnings);
+}
+
+fn bound_ctx(regions: &[&str]) -> DataContext {
+    let mut main = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text), ("grupo".into(), ColumnKind::Text)]);
+    for (i, r) in regions.iter().enumerate() {
+        main.push_row(vec![CellValue::Text((*r).into()), CellValue::Text(if i < 2 { "g1".into() } else { "g2".into() })]);
+    }
+    let (_, base) = detail_chart("column", 0);
+    let mut ctx = DataContext::default();
+    ctx.datasets.insert("Regioes".into(), main.finish().unwrap());
+    ctx.datasets.insert("Pedidos".into(), base.datasets["Pedidos"].clone());
+    ctx
+}
+
+/// Relatório com um gráfico de colunas por mês em `band` (JSON da banda sem elementos).
+fn bound_report(band: &str, filter: &str, kind: &str) -> ReportDefinition {
+    let json = format!(r##"{{
+      "meta": {{ "title": "Vínculo", "paperSize": "A4" }},
+      "dataSources": [{{ "id": "ds", "provider": "sqlite", "options": {{"path": "x.db"}},
+                        "queries": [{{ "name": "Regioes", "sql": "x" }}, {{ "name": "Pedidos", "sql": "y" }}] }}],
+      "groups": [{{ "name": "grupo", "expression": "Fields.grupo" }}],
+      "bands": [{{ "type": "detail", "height": 5, "dataSource": "Regioes", "elements": [] }},
+        {{ {band}, "elements": [
+          {{ "id": "g", "type": "chart", "chartType": "{kind}", "dataSource": "Pedidos", "categoryField": "mes",
+             "valueField": "valor", "aggregate": "sum", "dataLabels": true, "rowFilter": {filter},
+             "x": 0, "y": 0, "width": 90, "height": 38 }} ]}}]
+    }}"##, filter = serde_json::to_string(filter).unwrap());
+    ReportDefinition::from_json(&json).unwrap()
+}
+
+#[test]
+fn indexed_parent_filter_matches_row_by_row_evaluation_with_group_in_a_group_footer() {
+    // Fields/Group no filtro são do dataset do gráfico (Sum_valor = 126, limite 2,52); só Parent
+    // varia. Rodapé de grupo: Parent = última linha do grupo (g1 → Norte, g2 → Sul).
+    let ctx = bound_ctx(&["Sul", "Norte", "Leste", "Sul"]);
+    let fast = "Fields.regiao == Parent.regiao && Fields.valor > Group.Sum_valor / 50";
+    let slow = format!("({fast}) || false"); // "||" desliga o índice
+    let render = |filter: &str| {
+        let def = bound_report(r#""type": "groupFooter", "group": "grupo", "height": 40"#, filter, "column");
+        def.ensure_valid().unwrap();
+        let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+        chart_images(&out).into_iter().map(|i| i.1).collect::<Vec<_>>()
+    };
+    let (indexed, evaluated) = (render(fast), render(&slow));
+    assert_eq!(indexed.len(), 2);
+    assert_eq!(indexed, evaluated, "índice e avaliação linha a linha devem dar o mesmo gráfico");
+    assert!(indexed[0].contains(">7<") && !indexed[0].contains(">2<"), "Norte: só Jan (7 > 2,52)");
+    assert!(indexed[1].contains(">10<") && indexed[1].contains(">5<"), "Sul: Jan e Fev");
+}
+
+#[test]
+fn parent_outside_detail_or_without_row_warns() {
+    let ctx = bound_ctx(&["Sul", "Norte"]);
+    let def = bound_report(r#""type": "reportHeader", "height": 40"#, "Fields.regiao == Parent.regiao", "column");
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+    assert!(out.warnings[0].contains("fora da banda Detail") && out.warnings[0].contains("primeira"), "{:?}", out.warnings);
+    // Sem dataset principal não há linha: aviso de Parent sem linha (o gráfico fica vazio).
+    let mut empty = DataContext::default();
+    empty.datasets.insert("Pedidos".into(), ctx.datasets["Pedidos"].clone());
+    let out = ReportProcessor::new(&def, &empty, None).process().unwrap();
+    assert!(out.warnings.iter().any(|w| w.contains("precisa de uma linha de banda")), "{:?}", out.warnings);
+    // Campo inexistente na linha da banda.
+    let def = bound_report(r#""type": "detail", "height": 40, "dataSource": "Regioes""#, "Fields.regiao == Parent.nao_existe", "column");
+    let mut def = def;
+    def.bands.remove(0);
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+    assert!(out.warnings[0].contains("Parent.nao_existe não existe"), "{:?}", out.warnings);
+}
+
+#[test]
+fn error_box_only_in_preview_and_repeated_warnings_are_counted() {
+    // Pizza com valor negativo em todas as regiões: o export deixa o espaço vazio e o aviso
+    // aparece uma vez, com a contagem; o preview desenha o quadro de erro.
+    let mut ctx = bound_ctx(&["Sul", "Norte", "Leste"]);
+    let mut orders = DataFrameBuilder::new(vec![("regiao".into(), ColumnKind::Text), ("mes".into(), ColumnKind::Text), ("valor".into(), ColumnKind::Float)]);
+    for r in ["Sul", "Norte", "Leste"] {
+        orders.push_row(vec![CellValue::Text(r.into()), CellValue::Text("Jan".into()), CellValue::Float(-1.)]);
+    }
+    ctx.datasets.insert("Pedidos".into(), orders.finish().unwrap());
+    let mut def = bound_report(r#""type": "detail", "height": 40, "dataSource": "Regioes""#, "Fields.regiao == Parent.regiao", "pie");
+    def.bands.remove(0);
+    let export = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert!(chart_images(&export).is_empty(), "export sem quadro de erro");
+    assert_eq!(export.warnings.len(), 1, "{:?}", export.warnings);
+    assert!(export.warnings[0].starts_with("g: O gráfico de pizza não aceita valores negativos ('Jan'") && export.warnings[0].ends_with("(3 ocorrências)"), "{:?}", export.warnings);
+    let doc = ReportCompiler::new(FONTS.clone()).compile(&export).unwrap();
+    assert!(doc.to_pdf().unwrap().starts_with(b"%PDF"));
+    let preview = ReportProcessor::new(&def, &ctx, None).with_preview(true).process().unwrap();
+    let images = chart_images(&preview);
+    assert_eq!(images.len(), 3);
+    assert!(images[0].1.contains("Não foi possível desenhar o gráfico"));
+}
+
+#[test]
+fn distinct_parent_variants_are_capped_with_one_counted_warning() {
+    let names: Vec<String> = (0..MAX_CHART_VARIANTS + 20).map(|i| format!("R{i}")).collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let ctx = bound_ctx(&refs);
+    let mut def = bound_report(r#""type": "detail", "height": 3, "dataSource": "Regioes""#, "Fields.regiao == Parent.regiao", "column");
+    def.bands.remove(0);
+    def.bands[0].elements[0].height = 2.;
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert_eq!(chart_images(&out).len(), MAX_CHART_VARIANTS);
+    assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+    assert!(out.warnings[0].contains(&format!("mais de {MAX_CHART_VARIANTS} variações")) && out.warnings[0].ends_with("(20 ocorrências)"), "{:?}", out.warnings);
 }
