@@ -234,9 +234,27 @@ fn chart_types_enforce_value_roles_series_and_numeric_categories() {
         let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
         c.chart_type = kind;
     };
-    // Menos valores que o tipo exige = ainda em configuração (aviso); mais valores = erro.
+    // Menos valores que o tipo exige = aviso com a lista de papéis (preview segue, export bloqueia);
+    // campo de valor em branco continua sendo o aviso genérico de incompleto; mais valores = erro.
+    for kind in ChartType::ALL.into_iter().filter(|k| k.value_roles().is_some_and(|r| r.len() > 1)) {
+        set(&mut def, kind);
+        let issues = def.validate();
+        let issue = issues.iter().find(|i| i.code.as_deref() == Some(CHART_VALUE_COUNT)).unwrap_or_else(|| panic!("{kind:?}: {issues:?}"));
+        assert_eq!(issue.severity, Severity::Warning);
+        assert!(issue.message.contains(&kind.value_roles().unwrap().join(", ")), "{}", issue.message);
+        assert!(!codes(&def).contains(&CHART_INCOMPLETE.to_string()));
+        assert!(def.ensure_exportable().is_err() && def.ensure_valid().is_ok(), "{kind:?}");
+    }
     set(&mut def, ChartType::Stock);
+    {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.additional_values = vec![serde_json::from_str(r#"{"field":"","aggregate":"max"}"#).unwrap()];
+    }
     assert!(codes(&def).contains(&CHART_INCOMPLETE.to_string()));
+    {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.additional_values.clear();
+    }
     set(&mut def, ChartType::Column);
     {
         let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };

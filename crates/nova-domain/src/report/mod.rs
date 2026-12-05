@@ -25,7 +25,7 @@ pub use element::{
 pub use matrix::{MatrixAggregate, MatrixGroup, MatrixSpec, MatrixValue, SortDirection};
 pub use image::{IMAGE_REF_PREFIX, ImageKind, ImageResource, image_ref};
 pub use geometry::{Margins, Orientation, PageGeometry, PaperSize, PaperSizeMm};
-pub use validation::{CHART_INCOMPLETE, Severity, ValidationIssue};
+pub use validation::{CHART_INCOMPLETE, CHART_VALUE_COUNT, Severity, ValidationIssue};
 
 use serde::{Deserialize, Serialize};
 
@@ -283,7 +283,7 @@ impl ReportDefinition {
     pub fn ensure_exportable(&self) -> DomainResult<()> {
         let errors: Vec<_> = self.validate().into_iter()
             .filter_map(|mut i| {
-                if i.code.as_deref() == Some(CHART_INCOMPLETE) { i.severity = Severity::Error; }
+                if matches!(i.code.as_deref(), Some(CHART_INCOMPLETE | CHART_VALUE_COUNT)) { i.severity = Severity::Error; }
                 (i.severity == Severity::Error).then_some(i)
             })
             .collect();

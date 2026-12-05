@@ -11,6 +11,8 @@ const TOLERANCE_MM: f64 = 0.01;
 
 /// Código do aviso de gráfico incompleto; vira erro na exportação para PDF/Typst.
 pub const CHART_INCOMPLETE: &str = "chartIncomplete";
+/// Quantidade de valores diferente dos papéis fixos do tipo (aviso quando falta, erro quando sobra).
+pub const CHART_VALUE_COUNT: &str = "chartValueCount";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -291,6 +293,12 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
                 ElementKind::Chart(c) => {
                     // Gráfico recém-inserido ou em configuração: não bloqueia o preview
                     // (desenha um aviso no lugar); a exportação para PDF/Typst bloqueia.
+                    if let Some(roles) = c.missing_role_values() {
+                        // Valor a menos: aviso (não bloqueia o preview), promovido a erro na exportação.
+                        issues.warn_c(CHART_VALUE_COUNT, vec![("count", roles.len().to_string()), ("roles", roles.join(", "))], &epath,
+                            format!("este tipo de gráfico exige {} valor(es), nesta ordem: {}", roles.len(), roles.join(", ")));
+                        continue;
+                    }
                     if c.is_incomplete() {
                         issues.warn_c(CHART_INCOMPLETE, vec![], &epath, "gráfico incompleto: selecione a consulta e preencha os campos de categoria e valor");
                         continue;
@@ -301,7 +309,7 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
                     let values = 1 + c.additional_values.len();
                     if let Some(roles) = c.chart_type.value_roles() {
                         if values != roles.len() {
-                            issues.error_c("chartValueCount", vec![("count", roles.len().to_string()), ("roles", roles.join(", "))], &epath,
+                            issues.error_c(CHART_VALUE_COUNT, vec![("count", roles.len().to_string()), ("roles", roles.join(", "))], &epath,
                                 format!("este tipo de gráfico exige {} valor(es), nesta ordem: {}", roles.len(), roles.join(", ")));
                         }
                     }

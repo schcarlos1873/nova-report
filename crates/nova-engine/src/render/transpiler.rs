@@ -9,7 +9,7 @@ use super::model::{BarcodeShape, BarcodeText};
 use super::model::{PageConfig, RenderedBand, RenderedElement, RenderedReport, TableCell};
 use crate::expression::{PAGE_NUMBER_MARK, TOTAL_PAGES_MARK};
 
-const FALLBACK_FONTS: [&str; 5] = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans", "Libertinus Serif"];
+pub(crate) const FALLBACK_FONTS: [&str; 5] = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans", "Libertinus Serif"];
 
 pub struct TypstTranspiler;
 

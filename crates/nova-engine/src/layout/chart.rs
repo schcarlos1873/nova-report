@@ -31,7 +31,10 @@ const FS_TITLE: f64 = 13.;
 const FS_LABEL: f64 = 10.;
 const FS_MIN: f64 = 7.;
 const ROW: f64 = 15.;
-const FONT: &str = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif";
+/// Mesma lista de fontes do corpo do relatório (transpilador): o texto do gráfico usa a mesma
+/// fonte que o restante da página em cada ambiente (Arial com fontes do sistema, como no app;
+/// Libertinus Serif, embutida no motor, quando só há as fontes embutidas).
+const FONT: &str = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', 'Libertinus Serif'";
 
 /// Erros de dados do gráfico. `code()` é estável; `to_string()` sai no idioma do relatório.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +51,7 @@ pub(super) enum ChartError {
     NonNumericCategory { value: String },
     NegativeBubble { value: f64 },
     NegativeSlice { kind: ChartType, category: String, value: f64 },
+    InvertedRange { category: String, low: f64, high: f64, count: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,6 +113,7 @@ impl ChartError {
             NonNumericCategory { .. } => "chartNonNumericCategory",
             NegativeBubble { .. } => "chartNegativeBubble",
             NegativeSlice { .. } => "chartNegativeSlice",
+            InvertedRange { .. } => "chartInvertedRange",
         }
     }
 }
@@ -204,6 +209,14 @@ impl std::fmt::Display for ChartError {
                     format!("{chart} no acepta valores negativos ('{category}': {v}); filtre o revise el valor"),
                 )
             }
+            InvertedRange { category, low, high, count } => {
+                let (l, h) = (num(*low), num(*high));
+                pick(
+                    format!("máximo menor que o mínimo em '{category}' ({h} < {l}), {count} ocorrência(s); o gráfico aparece invertido"),
+                    format!("high below low in '{category}' ({h} < {l}), {count} occurrence(s); the chart is drawn inverted"),
+                    format!("máximo menor que el mínimo en '{category}' ({h} < {l}), {count} ocurrencia(s); el gráfico aparece invertido"),
+                )
+            }
         };
         f.write_str(&msg)
     }
@@ -216,6 +229,14 @@ struct ChartData {
     /// (mín, Q1, mediana, Q3, máx, média).
     stride: usize,
     points: Vec<Vec<Option<f64>>>,
+    /// (caminho do grupo de série, índice do valor) de cada série, na ordem de `series`.
+    series_keys: Vec<(Vec<Option<String>>, usize)>,
+    /// Séries por grupo (quantidade de valores; 1 em tipos de papéis fixos).
+    per_group: usize,
+    /// Cor de cada série (preenchida em `draw_full`).
+    colors: Vec<&'static str>,
+    /// Posição de cada categoria na ordem global do dataset do gráfico (cor estável das fatias).
+    category_rank: Vec<Option<usize>>,
 }
 
 fn no_value() -> &'static str {
@@ -417,6 +438,7 @@ fn aggregate(spec: &ChartSpec, df: &DataFrame) -> Result<ChartData, ChartError> 
         })
         .collect();
     let mut labels = Vec::new();
+    let mut series_keys = Vec::new();
     let caption = |(col, _, caption): &(&Column, MatrixAggregate, &String)| {
         if caption.is_empty() { col.name().to_string() } else { caption.to_string() }
     };
@@ -425,9 +447,11 @@ fn aggregate(spec: &ChartSpec, df: &DataFrame) -> Result<ChartData, ChartError> 
         if roles.is_some() {
             let parts: Vec<String> = group.iter().map(|k| k.clone().unwrap_or_else(|| no_value().into())).collect();
             labels.push(if parts.is_empty() { caption(&measures[0]) } else { parts.join(" / ") });
+            series_keys.push((group.clone(), 0));
             continue;
         }
-        for (col, _, caption) in &measures {
+        for (k, (col, _, caption)) in measures.iter().enumerate() {
+            series_keys.push((group.clone(), k));
             let mut parts: Vec<&str> = group.iter().map(|k| k.as_deref().unwrap_or(no_value())).collect();
             if parts.is_empty() || measures.len() > 1 {
                 parts.push(if caption.is_empty() { col.name().as_str() } else { caption.as_str() });
@@ -440,6 +464,10 @@ fn aggregate(spec: &ChartSpec, df: &DataFrame) -> Result<ChartData, ChartError> 
         series: labels,
         stride: if is_box { 6 } else { measures.len().min(roles.map_or(1, <[_]>::len)) },
         points,
+        series_keys,
+        per_group: if roles.is_some() { 1 } else { measures.len() },
+        colors: vec![],
+        category_rank: vec![],
     })
 }
 
@@ -954,12 +982,17 @@ pub(super) fn placeholder(spec: &ChartSpec, width_mm: f64, height_mm: f64) -> St
     let title = if spec.title.trim().is_empty() { l10n("Gráfico", "Chart", "Gráfico") } else { spec.title.as_str() };
     let (cx, cy) = (w / 2., h / 2.);
     put(&mut svg, cx, cy - 6., title, FS_TITLE, w - 24., "middle", "font-weight='bold'");
-    let hint = l10n(
-        "Configure o gráfico: consulta, categoria e valor",
-        "Set up the chart: query, category and value",
-        "Configure el gráfico: consulta, categoría y valor",
-    );
-    wrap(&mut svg, cx, cy + 14., hint, FS, w - 24., 3, "middle");
+    // Só faltam valores dos papéis fixos: diz quais (ex.: abertura, máximo, mínimo, fechamento).
+    let hint = match spec.missing_role_values() {
+        Some(roles) => ChartError::ValueCount { roles }.to_string(),
+        None => l10n(
+            "Configure o gráfico: consulta, categoria e valor",
+            "Set up the chart: query, category and value",
+            "Configure el gráfico: consulta, categoría y valor",
+        )
+        .to_string(),
+    };
+    wrap(&mut svg, cx, cy + 14., &hint, FS, w - 24., 3, "middle");
     svg.push_str("</g></svg>");
     svg
 }
@@ -1073,13 +1106,13 @@ fn legend_side(names: &[String], x1: f64, y0: f64, y1: f64, max_w: f64) -> Legen
 }
 
 /// Desenha a legenda; o que não cabe vira "+N" na última posição.
-fn draw_legend(svg: &mut String, names: &[String], lg: &Legend) {
+fn draw_legend(svg: &mut String, names: &[String], colors: &[&str], lg: &Legend) {
     let n = names.len();
     let shown = if n > lg.capacity { lg.capacity.saturating_sub(1) } else { n };
     let slot = |k: usize| (lg.x + (k % lg.cols) as f64 * lg.col_w, lg.y + (k / lg.cols) as f64 * ROW);
     for (k, name) in names.iter().take(shown).enumerate() {
         let (x, y) = slot(k);
-        write!(svg, "<rect x='{x:.2}' y='{:.2}' width='10' height='10' fill='{}'/>", y + 2.5, COLORS[k % COLORS.len()]).unwrap();
+        write!(svg, "<rect x='{x:.2}' y='{:.2}' width='10' height='10' fill='{}'/>", y + 2.5, colors.get(k).copied().unwrap_or(COLORS[k % COLORS.len()])).unwrap();
         put(svg, x + 14., y + 11.5, name, FS, lg.col_w - 18., "start", "");
     }
     if shown < n {
@@ -1091,10 +1124,74 @@ fn draw_legend(svg: &mut String, names: &[String], lg: &Legend) {
 // ---------------------------------------------------------------------------------------------
 // Desenho
 
+/// Caminhos distintos que definem a cor, na ordem global do dataset completo do gráfico: grupos
+/// de série ou, nas formas, categorias. Com filtro (ex.: `Parent` na Detail), cada variação usa
+/// essa ordem, então a mesma série/categoria mantém a cor em todas as linhas da banda.
+/// `None` sem campos de grupo ou com valores demais.
+pub(super) fn palette_keys(spec: &ChartSpec, df: &DataFrame) -> Option<Vec<Vec<Option<String>>>> {
+    let (first, rest) = if spec.chart_type.single_series() { (&spec.category_field, &spec.category_levels) } else { (&spec.series_field, &spec.series_levels) };
+    let columns: Vec<&Column> = std::iter::once(first).filter(|f| !f.is_empty()).chain(rest).map(|f| df.column(f).ok()).collect::<Option<_>>()?;
+    if columns.is_empty() {
+        return None;
+    }
+    let mut paths: Vec<Vec<Option<String>>> = vec![];
+    let mut seen = std::collections::HashSet::new();
+    for row in 0..df.height() {
+        let path: Vec<Option<String>> = columns.iter().map(|c| c.get(row).ok().map(key).flatten()).collect();
+        if seen.insert(path.clone()) {
+            if paths.len() >= MAX_POINTS {
+                return None;
+            }
+            paths.push(path);
+        }
+    }
+    let order = hierarchy_order(&paths);
+    Some(order.into_iter().map(|i| paths[i].clone()).collect())
+}
+
+/// Cores sem repetição: cada item pede `preferred % 12`; se já usada no gráfico, a próxima livre.
+fn resolve_colors(preferred: &[usize]) -> Vec<&'static str> {
+    let mut used = [false; COLORS.len()];
+    preferred
+        .iter()
+        .map(|&p| {
+            let mut c = p % COLORS.len();
+            if used.iter().all(|&u| u) {
+                return COLORS[c];
+            }
+            while used[c] {
+                c = (c + 1) % COLORS.len();
+            }
+            used[c] = true;
+            COLORS[c]
+        })
+        .collect()
+}
+
 /// Desenha o gráfico com a proporção de `width_mm` × `height_mm` (0 = proporção padrão).
+#[cfg(test)]
 pub(super) fn draw(spec: &ChartSpec, df: &DataFrame, width_mm: f64, height_mm: f64) -> Result<String, ChartError> {
+    draw_full(spec, df, width_mm, height_mm, None).map(|(svg, _)| svg)
+}
+
+/// Desenha o gráfico e devolve também avisos não fatais (ex.: máximo menor que o mínimo).
+/// `palette`: ordem global de [`palette_keys`] para cores estáveis entre variações filtradas.
+pub(super) fn draw_full(
+    spec: &ChartSpec,
+    df: &DataFrame,
+    width_mm: f64,
+    height_mm: f64,
+    palette: Option<&[Vec<Option<String>>]>,
+) -> Result<(String, Vec<ChartError>), ChartError> {
     use ChartType::*;
-    let data = aggregate(spec, df)?;
+    let mut data = aggregate(spec, df)?;
+    let rank = |path: &Vec<Option<String>>| palette.and_then(|p| p.iter().position(|q| q == path));
+    data.category_rank = data.categories.iter().map(rank).collect();
+    let preferred: Vec<usize> = data.series_keys.iter().enumerate()
+        .map(|(j, (path, k))| rank(path).map_or(j, |p| p * data.per_group + k))
+        .collect();
+    data.colors = resolve_colors(&preferred);
+    let notes = inverted_ranges(spec, &data).into_iter().collect();
     let (w, h) = canvas(width_mm, height_mm);
     let mut svg = open_svg(w, h);
     let mut top = 6.;
@@ -1116,7 +1213,31 @@ pub(super) fn draw(spec: &ChartSpec, df: &DataFrame, width_mm: f64, height_mm: f
         }
     }
     svg.push_str("</g></svg>");
-    Ok(svg)
+    Ok((svg, notes))
+}
+
+/// Intervalo, ações e candlestick com máximo menor que o mínimo: desenham invertido; aviso
+/// com a primeira categoria e a quantidade de ocorrências.
+fn inverted_ranges(spec: &ChartSpec, data: &ChartData) -> Option<ChartError> {
+    use ChartType::*;
+    let (lo, hi) = match spec.chart_type {
+        Range | SmoothRange | RangeColumn | RangeBar => (0, 1),
+        Stock | Candlestick => (2, 1),
+        _ => return None,
+    };
+    let mut found: Option<(String, f64, f64)> = None;
+    let mut count = 0;
+    for i in 0..data.categories.len() {
+        for j in 0..data.series.len() {
+            if let (Some(l), Some(h)) = (data.value(i, j, lo), data.value(i, j, hi)) {
+                if h < l {
+                    count += 1;
+                    found.get_or_insert((data.category_label(i), l, h));
+                }
+            }
+        }
+    }
+    found.map(|(category, low, high)| ChartError::InvertedRange { category, low, high, count })
 }
 
 #[derive(Clone, Copy)]
@@ -1132,26 +1253,30 @@ fn no_data(svg: &mut String, w: f64, top: f64, h: f64) {
 }
 
 /// Legenda de séries abaixo do gráfico; devolve o novo limite inferior livre.
-fn series_legend(svg: &mut String, spec: &ChartSpec, names: &[String], a: Bounds, bottom: f64) -> f64 {
+fn series_legend(svg: &mut String, spec: &ChartSpec, names: &[String], colors: &[&str], a: Bounds, bottom: f64) -> f64 {
     if !spec.legend || names.is_empty() {
         return bottom;
     }
     let lg = legend_below(names, 8., a.w - 8., bottom, ((a.h - a.top) * 0.3).max(ROW));
-    draw_legend(svg, names, &lg);
+    draw_legend(svg, names, colors, &lg);
     bottom - lg.used
 }
 
-/// Rótulo de categoria do eixo: reduz a fonte até `FS_MIN` para caber inteiro e, se ainda
-/// não couber, mostra uma categoria a cada `every`. Devolve (fonte, intervalo).
-fn category_font(labels: &[String], step: f64) -> (f64, usize) {
+/// Rótulo de categoria do eixo: reduz a fonte até `FS_MIN` para caber inteiro; se ainda não
+/// couber, corta com "…" no espaço da própria categoria (todas continuam identificadas). Só
+/// quando nem 6 caracteres cabem no passo mostra uma categoria a cada N. Devolve
+/// (fonte, intervalo, largura máxima de cada rótulo), sempre dentro da área do eixo.
+fn category_font(labels: &[String], step: f64, n: usize) -> (f64, usize, f64) {
+    const MIN_CHARS: f64 = 6.;
     let longest = labels.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f64;
     let room = step * 0.94;
     let fs = (room / (longest * EM)).min(FS);
     if fs >= FS_MIN {
-        return (fs, 1);
+        return (fs, 1, room);
     }
-    // Abaixo do mínimo legível: mantém 10 e mostra uma categoria a cada N.
-    (FS_LABEL, ((longest * EM * FS_LABEL) / room).ceil().max(1.) as usize)
+    let shortest_cut = MIN_CHARS.min(longest) * EM * FS_MIN;
+    let every = ((shortest_cut / room).ceil().max(1.) as usize).min(n.max(1));
+    (FS_MIN, every, (step * every as f64 * 0.94).min(step * n as f64))
 }
 
 #[allow(clippy::too_many_lines)]
@@ -1203,7 +1328,7 @@ fn draw_cartesian(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bound
     let levels = data.categories.first().map_or(1, Vec::len).max(1);
 
     // Moldura: legenda, títulos dos eixos, rótulos de eixo e folga para rótulos de valor.
-    let mut bottom = series_legend(svg, spec, &data.series, a, a.h - 4.);
+    let mut bottom = series_legend(svg, spec, &data.series, &data.colors, a, a.h - 4.);
     let (top_title, bottom_title) = if horizontal { (&spec.category_title, &spec.value_title) } else { (&spec.value_title, &spec.category_title) };
     let mut top = a.top;
     if !top_title.trim().is_empty() {
@@ -1284,9 +1409,12 @@ fn draw_cartesian(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bound
             .iter()
             .map(|p| p.last().map_or_else(|| "Total".to_string(), |k| k.clone().unwrap_or_else(|| no_value().into())))
             .collect();
-        let (fs, every) = category_font(&inner, step);
+        let (fs, every, label_w) = category_font(&inner, step, n);
         for i in (0..n).step_by(every) {
-            put(svg, center(i), plot_bottom + 3. + fs, &inner[i], fs, step * every as f64 * 0.94, "middle", "");
+            // centrado na categoria, mas sem passar das bordas do eixo
+            let half = text_width(&fit(&inner[i], fs, label_w).replace("&amp;", "&"), fs) / 2.;
+            let x = center(i).clamp(cat0 + half.min(step * n as f64 / 2.), cat1 - half.min(step * n as f64 / 2.));
+            put(svg, x, plot_bottom + 3. + fs, &inner[i], fs, label_w, "middle", "");
         }
         for level in (0..levels.saturating_sub(1)).rev() {
             let row = (levels - 1 - level) as f64;
@@ -1321,7 +1449,7 @@ fn draw_cartesian(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bound
     let mut labels: Vec<Label> = vec![];
     let room = if s == 1 || stacked || percent { step * 0.98 } else { (step * 0.98 / s as f64 * 1.8).min(step) };
     for j in 0..s {
-        let color = COLORS[j];
+        let color = data.colors[j];
         // Rótulos da série (topo/valor) e, em intervalos, da base; cada lista em ordem de categoria.
         let (mut main, mut base) = (vec![], vec![]);
         if columns {
@@ -1525,7 +1653,7 @@ fn draw_scatter(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds)
         no_data(svg, a.w, a.top, a.h);
         return Ok(());
     }
-    let mut bottom = series_legend(svg, spec, &data.series, a, a.h - 4.);
+    let mut bottom = series_legend(svg, spec, &data.series, &data.colors, a, a.h - 4.);
     let mut top = a.top;
     if !spec.value_title.trim().is_empty() {
         put(svg, 8., top + 10., &spec.value_title, FS, a.w - 16., "start", "fill='#475569'");
@@ -1583,7 +1711,7 @@ fn draw_scatter(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds)
             px(x),
             py(y),
             radius(size),
-            COLORS[j],
+            data.colors[j],
             if bubble { ".55" } else { "1" }
         )
         .unwrap();
@@ -1601,16 +1729,16 @@ fn draw_scatter(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds)
 
 /// Área livre para formas e polares, com a legenda abaixo ou à direita (quando sobra largura).
 /// Devolve (x0, x1, y0, y1).
-fn radial_area(svg: &mut String, spec: &ChartSpec, names: &[String], a: Bounds) -> (f64, f64, f64, f64) {
+fn radial_area(svg: &mut String, spec: &ChartSpec, names: &[String], colors: &[&str], a: Bounds) -> (f64, f64, f64, f64) {
     let (x0, mut x1, y0, mut y1) = (8., a.w - 8., a.top + 4., a.h - 6.);
     if spec.legend && !names.is_empty() {
         if x1 - x0 > (y1 - y0) * 1.25 {
             let lg = legend_side(names, x1, y0, y1, (a.w * 0.4).max(60.));
-            draw_legend(svg, names, &lg);
+            draw_legend(svg, names, colors, &lg);
             x1 -= lg.used;
         } else {
             let lg = legend_below(names, x0, x1, y1, (y1 - y0) * 0.4);
-            draw_legend(svg, names, &lg);
+            draw_legend(svg, names, colors, &lg);
             y1 -= lg.used;
         }
     }
@@ -1625,7 +1753,7 @@ fn draw_polar(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -
     } else {
         numeric_x(data)?.into_iter().map(|x| x.map(|d| d.rem_euclid(360.).to_radians())).collect()
     };
-    let (x0, x1, y0, y1) = radial_area(svg, spec, &data.series, a);
+    let (x0, x1, y0, y1) = radial_area(svg, spec, &data.series, &data.colors, a);
     let spokes: Vec<(f64, String)> = if radar {
         (0..n).map(|i| (TAU * i as f64 / n as f64, data.category_label(i))).collect()
     } else {
@@ -1674,7 +1802,7 @@ fn draw_polar(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -
     }
     let mut labels = vec![];
     for j in 0..data.series.len() {
-        let color = COLORS[j];
+        let color = data.colors[j];
         let mut pts: Vec<(f64, f64)> = (0..n).filter_map(|i| Some((angles[i]?, data.value(i, j, 0)?))).collect();
         if !radar {
             pts.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1709,7 +1837,17 @@ fn draw_polar(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -
 
 /// Fatias de formas: negativos não têm representação; mais de 12 categorias mantêm as 11 maiores
 /// (na ordem original) e somam as demais em "Outros", para que nenhuma cor se repita.
-fn slices(spec: &ChartSpec, data: &ChartData) -> Result<Vec<(String, Option<f64>)>, ChartError> {
+/// Cada fatia leva a cor da posição global da categoria (paleta estável) ou da própria posição.
+type Slices = (Vec<(String, Option<f64>)>, Vec<&'static str>);
+
+fn slices(spec: &ChartSpec, data: &ChartData) -> Result<Slices, ChartError> {
+    let (values, ranks) = merged_slices(spec, data)?;
+    let preferred: Vec<usize> = ranks.iter().enumerate().map(|(k, r)| r.unwrap_or(k)).collect();
+    Ok((values, resolve_colors(&preferred)))
+}
+
+#[allow(clippy::type_complexity)]
+fn merged_slices(spec: &ChartSpec, data: &ChartData) -> Result<(Vec<(String, Option<f64>)>, Vec<Option<usize>>), ChartError> {
     let mut out = Vec::with_capacity(data.categories.len());
     for i in 0..data.categories.len() {
         match data.value(i, 0, 0) {
@@ -1719,18 +1857,22 @@ fn slices(spec: &ChartSpec, data: &ChartData) -> Result<Vec<(String, Option<f64>
             v => out.push((data.category_label(i), v.filter(|&v| v > 0.))),
         }
     }
+    let rank = |i: usize| data.category_rank.get(i).copied().flatten();
     if out.len() <= COLORS.len() {
-        return Ok(out);
+        let ranks = (0..out.len()).map(rank).collect();
+        return Ok((out, ranks));
     }
     let mut ranked: Vec<usize> = (0..out.len()).collect();
     ranked.sort_by(|&x, &y| out[y].1.unwrap_or(0.).total_cmp(&out[x].1.unwrap_or(0.)).then(x.cmp(&y)));
     let keep: BTreeSet<usize> = ranked.into_iter().take(COLORS.len() - 1).collect();
     let rest: f64 = out.iter().enumerate().filter(|(i, _)| !keep.contains(i)).filter_map(|(_, s)| s.1).sum();
+    let mut ranks: Vec<Option<usize>> = keep.iter().map(|&i| rank(i)).collect();
     let mut kept: Vec<_> = out.into_iter().enumerate().filter(|(i, _)| keep.contains(i)).map(|(_, s)| s).collect();
     // "Outros (N)" com a quantidade agrupada: não se confunde com uma categoria real "Outros".
     let count = data.categories.len() - (COLORS.len() - 1);
     kept.push((format!("{} ({count})", l10n("Outros", "Others", "Otros")), (rest > 0.).then_some(rest)));
-    Ok(kept)
+    ranks.push(Some(COLORS.len() - 1)); // cinza
+    Ok((kept, ranks))
 }
 
 fn slice_path(cx: f64, cy: f64, r0: f64, r1: f64, a0: f64, a1: f64) -> String {
@@ -1750,14 +1892,14 @@ fn slice_path(cx: f64, cy: f64, r0: f64, r1: f64, a0: f64, a1: f64) -> String {
 
 fn draw_pie(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -> Result<(), ChartError> {
     use ChartType::*;
-    let values = slices(spec, data)?;
+    let (values, colors) = slices(spec, data)?;
     let total: f64 = values.iter().filter_map(|s| s.1).sum();
     if total <= 0. {
         no_data(svg, a.w, a.top, a.h);
         return Ok(());
     }
     let names: Vec<String> = values.iter().map(|s| s.0.clone()).collect();
-    let (x0, x1, y0, y1) = radial_area(svg, spec, &names, a);
+    let (x0, x1, y0, y1) = radial_area(svg, spec, &names, &colors, a);
     let exploded = matches!(spec.chart_type, ExplodedPie | ExplodedDoughnut) && values.iter().filter(|s| s.1.is_some()).count() > 1;
     let fit_r = ((x1 - x0).min(y1 - y0) / 2. - 2.).max(8.);
     let explode = if exploded { (fit_r * 0.07).max(3.) } else { 0. };
@@ -1772,7 +1914,7 @@ fn draw_pie(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -> 
         let sweep = v / total * TAU;
         let mid = angle + sweep / 2.;
         let (dx, dy) = (explode * mid.sin(), -explode * mid.cos());
-        let color = COLORS[i % COLORS.len()];
+        let color = colors[i];
         if sweep >= TAU - 1e-9 {
             // Uma única fatia: círculo (ou anel) inteiro, sem a costura de dois semicírculos.
             let ring = |r: f64| format!("M{:.2} {cy:.2} a{r:.2} {r:.2} 0 1 0 {:.2} 0 a{r:.2} {r:.2} 0 1 0 {:.2} 0 Z", cx - r, 2. * r, -2. * r);
@@ -1801,7 +1943,7 @@ fn draw_pie(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -> 
 }
 
 fn draw_funnel(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) -> Result<(), ChartError> {
-    let values = slices(spec, data)?;
+    let (values, colors) = slices(spec, data)?;
     let total: f64 = values.iter().filter_map(|s| s.1).sum();
     let max = values.iter().filter_map(|s| s.1).fold(0., f64::max);
     if total <= 0. {
@@ -1809,7 +1951,7 @@ fn draw_funnel(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) 
         return Ok(());
     }
     let names: Vec<String> = values.iter().map(|s| s.0.clone()).collect();
-    let (x0, x1, top, bottom) = radial_area(svg, spec, &names, a);
+    let (x0, x1, top, bottom) = radial_area(svg, spec, &names, &colors, a);
     // Rótulos à direita da forma: valor, ou "categoria: valor" quando não há legenda.
     let texts: Vec<String> = values
         .iter()
@@ -1838,7 +1980,7 @@ fn draw_funnel(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) 
                 cx + w0 / 2.,
                 cx + w1 / 2.,
                 cx - w1 / 2.,
-                COLORS[i % COLORS.len()]
+                colors[i]
             )
             .unwrap();
             labels.push((cx + (w0 + w1) / 4. + 6., (y0 + y1) / 2. + 3.5, i));
@@ -1860,7 +2002,7 @@ fn draw_funnel(svg: &mut String, spec: &ChartSpec, data: &ChartData, a: Bounds) 
                 cx + half(ytop),
                 cx + half(ybase),
                 cx - half(ybase),
-                COLORS[i % COLORS.len()]
+                colors[i]
             )
             .unwrap();
             if ya - yb >= FS_LABEL * 0.8 {
@@ -2274,6 +2416,88 @@ mod tests {
         let mut column = sample(ChartType::Column, &["y"]);
         column.series_field.clear();
         assert_eq!(draw(&column, &df, 120., 80.).unwrap_err().code(), "chartTooManyMembers");
+    }
+
+    #[test]
+    fn chart_font_list_matches_the_report_body() {
+        let body: Vec<String> = crate::render::FALLBACK_FONTS.iter().map(|f| if f.contains(' ') { format!("'{f}'") } else { f.to_string() }).collect();
+        assert_eq!(FONT, body.join(", "));
+    }
+
+    #[test]
+    fn long_vertical_category_labels_are_cut_inside_their_own_category_in_all_18_types() {
+        use ChartType::*;
+        let long1 = format!("{}xxx", "Linha de produtos industriais de alto desempenho para clientes corporativos do Sul");
+        let long2 = format!("Sudeste {}", "a".repeat(78));
+        assert_eq!((long1.chars().count(), long2.chars().count()), (85, 86));
+        let x = [long1.as_str(), long2.as_str(), "Curto"];
+        let df = df!("x" => x, "s" => ["a"; 3], "y" => [3., 5., 4.], "lo" => [1., 2., 2.], "hi" => [6., 8., 7.], "op" => [2., 4., 5.]).unwrap();
+        let vertical = [Column, StackedColumn, PercentColumn, Line, SmoothLine, SteppedLine, LineMarkers, Area, SmoothArea,
+                        StackedArea, PercentArea, Range, SmoothRange, RangeColumn, Stock, Candlestick, ErrorBar, BoxPlot];
+        for kind in vertical {
+            let fields: &[&str] = match kind.value_roles().map(<[_]>::len) {
+                Some(2) => &["lo", "hi"], Some(3) => &["y", "lo", "hi"], Some(4) => &["op", "hi", "lo", "y"], _ => &["y"],
+            };
+            let mut spec = sample(kind, fields);
+            spec.series_field.clear();
+            let svg = draw(&spec, &df, 120., 80.).unwrap();
+            let (w, _) = canvas(120., 80.);
+            let mut labels: Vec<_> = texts(&svg).into_iter()
+                .filter(|t| t.3 == "Curto" || (t.3.ends_with('…') && (long1.starts_with(t.3.trim_end_matches('…')) || long2.starts_with(t.3.trim_end_matches('…')))))
+                .collect();
+            assert_eq!(labels.len(), 3, "{kind:?}: todas as categorias identificadas: {labels:?}");
+            labels.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut right_edge = 0.;
+            for (x, _, fs, text) in &labels {
+                let half = text_width(text, *fs) / 2.;
+                assert!(x - half >= right_edge - 0.01 && x + half <= w, "{kind:?}: '{text}' em {x} invade a vizinha ou a borda");
+                right_edge = x + half;
+            }
+        }
+    }
+
+    #[test]
+    fn high_below_low_is_reported_without_blocking_the_chart() {
+        let df = df!("x" => ["A", "B", "C"], "s" => ["a"; 3], "lo" => [5., 1., 9.], "hi" => [2., 3., 4.], "op" => [3., 2., 5.], "y" => [3., 2., 5.]).unwrap();
+        for (kind, fields) in [(ChartType::Range, &["lo", "hi"][..]), (ChartType::RangeBar, &["lo", "hi"]),
+                               (ChartType::Stock, &["op", "hi", "lo", "y"]), (ChartType::Candlestick, &["op", "hi", "lo", "y"])] {
+            let (svg, notes) = draw_full(&sample(kind, fields), &df, 0., 0., None).unwrap();
+            assert!(svg.contains("<path") || svg.contains("<rect"));
+            assert_eq!(notes.len(), 1, "{kind:?}");
+            assert_eq!(notes[0].code(), "chartInvertedRange");
+            assert!(notes[0].to_string().starts_with("máximo menor que o mínimo em 'A' (2 < 5), 2 ocorrência(s)"), "{}", notes[0]);
+        }
+        let ok = df!("x" => ["A"], "s" => ["a"], "lo" => [1.], "hi" => [2.]).unwrap();
+        assert!(draw_full(&sample(ChartType::Range, &["lo", "hi"]), &ok, 0., 0., None).unwrap().1.is_empty());
+    }
+
+    #[test]
+    fn palette_keeps_the_same_color_per_category_across_filtered_variations() {
+        let full = df!("x" => ["Licença", "Mouse", "Teclado", "Mouse", "Teclado"], "y" => [1., 2., 3., 4., 5.], "s" => ["a"; 5]).unwrap();
+        let spec = sample(ChartType::Pie, &["y"]);
+        let palette = palette_keys(&spec, &full).unwrap();
+        // Sem "Licença" no subconjunto, Mouse e Teclado mantêm as cores da ordem global.
+        let subset = df!("x" => ["Teclado", "Mouse"], "y" => [3., 2.], "s" => ["a"; 2]).unwrap();
+        let fills = |svg: &str| svg.split("<path d='").skip(1).filter_map(|p| p.split("fill='").nth(1)?.split('\'').next().map(String::from)).collect::<Vec<_>>();
+        let (svg, _) = draw_full(&spec, &subset, 0., 0., Some(&palette)).unwrap();
+        assert_eq!(fills(&svg), [COLORS[2], COLORS[1]]);
+        // Séries: a mesma regra pela ordem global dos grupos.
+        let mut column = sample(ChartType::Column, &["y"]);
+        column.category_field = "s".into();
+        column.series_field = "x".into();
+        let palette = palette_keys(&column, &full).unwrap();
+        let (svg, _) = draw_full(&column, &subset, 0., 0., Some(&palette)).unwrap();
+        let rects: Vec<_> = svg.split("<rect ").skip(1).filter_map(|r| r.split("fill='").nth(1)?.split('\'').next().map(String::from)).collect();
+        assert!(rects.contains(&COLORS[2].to_string()) && rects.contains(&COLORS[1].to_string()) && !rects.contains(&COLORS[0].to_string()), "{rects:?}");
+        // Sem paleta (gráfico sem filtro), a ordem local continua.
+        assert_eq!(fills(&draw(&spec, &subset, 0., 0.).unwrap()), [COLORS[0], COLORS[1]]);
+    }
+
+    #[test]
+    fn placeholder_names_the_missing_role_values() {
+        let spec = sample(ChartType::Stock, &["y"]);
+        let svg = placeholder(&spec, 120., 80.);
+        assert!(svg.contains("abertura, máximo, mínimo, fechamento"), "{svg}");
     }
 }
 

@@ -144,6 +144,15 @@ impl ChartSpec {
             || self.chart_type.value_roles().is_some_and(|roles| values < roles.len())
             || (self.chart_type.numeric_category() && blank(&self.category_field))
     }
+
+    /// Incompleto só porque faltam valores dos papéis fixos do tipo (ex.: ações só com `open`):
+    /// a validação mostra `chartValueCount` com a lista de papéis, em vez do aviso genérico.
+    pub fn missing_role_values(&self) -> Option<&'static [&'static str]> {
+        let roles = self.chart_type.value_roles()?;
+        let mut complete = self.clone();
+        complete.additional_values.resize(roles.len() - 1, ChartValue { field: "x".into(), aggregate: self.aggregate, caption: String::new() });
+        (1 + self.additional_values.len() < roles.len() && !complete.is_incomplete()).then_some(roles)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

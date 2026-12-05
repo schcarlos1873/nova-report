@@ -45,6 +45,8 @@ pub struct ReportProcessor<'a> {
     chart_variants: HashMap<String, usize>,
     /// Índice do caminho rápido `Fields.x == Parent.y` por gráfico (`None`: filtro sem índice).
     chart_index: HashMap<String, Option<Rc<ChartIndex>>>,
+    /// Ordem global de cores por gráfico filtrado.
+    chart_palettes: HashMap<String, Option<Rc<Vec<Vec<Option<String>>>>>>,
     /// Avisos de gráfico já emitidos por (elemento, código): posição em `warnings`, contagem e texto.
     chart_warnings: HashMap<(String, &'static str), (usize, usize, String)>,
     /// Banda em processamento (avisos de `Parent` fora da Detail).
@@ -93,6 +95,7 @@ impl<'a> ReportProcessor<'a> {
             chart_assets: HashMap::new(),
             chart_variants: HashMap::new(),
             chart_index: HashMap::new(),
+            chart_palettes: HashMap::new(),
             chart_warnings: HashMap::new(),
             band_type: None,
             preview: false,
@@ -567,10 +570,17 @@ impl<'a> ReportProcessor<'a> {
                     let svg = if spec.is_incomplete() {
                         Some(super::chart::placeholder(spec, el.width, el.height))
                     } else {
-                        match self.chart_dataset(&el.id, spec)
-                            .and_then(|df| super::chart::draw(spec, &df, el.width, el.height).map_err(|e| (e.code(), e.to_string())))
-                        {
-                            Ok(svg) => Some(svg),
+                        let palette = self.chart_palette(&el.id, spec);
+                        match self.chart_dataset(&el.id, spec).and_then(|df| {
+                            super::chart::draw_full(spec, &df, el.width, el.height, palette.as_deref().map(Vec::as_slice))
+                                .map_err(|e| (e.code(), e.to_string()))
+                        }) {
+                            Ok((svg, notes)) => {
+                                for note in notes {
+                                    self.chart_warn(&el.id, note.code(), &note.to_string());
+                                }
+                                Some(svg)
+                            }
                             Err((code, message)) => {
                                 self.chart_warn(&el.id, code, &message);
                                 self.preview.then(|| super::chart::error_box(spec, el.width, el.height, &message))
@@ -590,6 +600,20 @@ impl<'a> ReportProcessor<'a> {
             ElementKind::Table(spec) => self.render_table(el, spec).map(|t| (t, bottom)),
             ElementKind::Matrix(spec) => self.render_matrix(el, spec).map(|t| (t, bottom)),
         }
+    }
+
+    /// Ordem global de cores do gráfico filtrado (mesma cor por série/categoria em todas as
+    /// variações da banda), calculada uma vez por elemento sobre o dataset completo.
+    fn chart_palette(&mut self, id: &str, spec: &nova_domain::report::ChartSpec) -> Option<Rc<Vec<Vec<Option<String>>>>> {
+        if spec.row_filter.trim().is_empty() {
+            return None;
+        }
+        if let Some(cached) = self.chart_palettes.get(id) {
+            return cached.clone();
+        }
+        let palette = self.data.datasets.get(&spec.data_source).and_then(|df| super::chart::palette_keys(spec, df)).map(Rc::new);
+        self.chart_palettes.insert(id.to_string(), palette.clone());
+        palette
     }
 
     /// Avisos de `Parent` sem linha de banda, fora da Detail ou com campo inexistente.
