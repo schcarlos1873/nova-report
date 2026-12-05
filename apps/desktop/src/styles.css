@@ -391,3 +391,9 @@ textarea.sql { resize: vertical; line-height: 1.4; }
 .kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; font-size: 12px; margin: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
+.chart-gallery { position: fixed; z-index: 60; width: 380px; max-width: calc(100vw - 16px); max-height: 72vh; overflow-y: auto; padding: 10px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px #0003; }
+.chart-gallery h5 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+.chart-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.chart-choices button { display: grid; justify-items: center; gap: 2px; padding: 4px 2px; font-size: 10.5px; line-height: 1.15; }
+.chart-choices button span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+.chart-choices svg { color: var(--accent); max-width: 100%; }

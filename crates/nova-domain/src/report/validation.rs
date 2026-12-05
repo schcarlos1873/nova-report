@@ -9,6 +9,9 @@ use crate::params::ParamType;
 
 const TOLERANCE_MM: f64 = 0.01;
 
+/// Código do aviso de gráfico incompleto; vira erro na exportação para PDF/Typst.
+pub const CHART_INCOMPLETE: &str = "chartIncomplete";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -285,6 +288,30 @@ pub(super) fn validate(def: &ReportDefinition) -> Vec<ValidationIssue> {
                     }
                 }
                 ElementKind::Matrix(m) => validate_matrix(m, &epath, &query_names, geo.printable_width(), &mut issues),
+                ElementKind::Chart(c) => {
+                    // Gráfico recém-inserido ou em configuração: não bloqueia o preview
+                    // (desenha um aviso no lugar); a exportação para PDF/Typst bloqueia.
+                    if c.is_incomplete() {
+                        issues.warn_c(CHART_INCOMPLETE, vec![], &epath, "gráfico incompleto: selecione a consulta e preencha os campos de categoria e valor");
+                        continue;
+                    }
+                    if !query_names.contains(c.data_source.as_str()) {
+                        issues.error_c("chartUnknownSource", vec![("name", c.data_source.clone())], &epath, format!("a consulta '{}' não existe", c.data_source));
+                    }
+                    let values = 1 + c.additional_values.len();
+                    if let Some(roles) = c.chart_type.value_roles() {
+                        if values != roles.len() {
+                            issues.error_c("chartValueCount", vec![("count", roles.len().to_string()), ("roles", roles.join(", "))], &epath,
+                                format!("este tipo de gráfico exige {} valor(es), nesta ordem: {}", roles.len(), roles.join(", ")));
+                        }
+                    }
+                    if c.chart_type.single_series() && (values > 1 || !c.series_field.trim().is_empty() || !c.series_levels.is_empty()) {
+                        issues.error_c("chartSingleSeries", vec![], &epath, "gráficos de forma aceitam um único valor e nenhum grupo de série");
+                    }
+                    if c.chart_type.numeric_category() && (c.category_field.trim().is_empty() || !c.category_levels.is_empty()) {
+                        issues.error_c("chartNumericCategory", vec![], &epath, "informe exatamente um campo de categoria numérico (eixo X ou ângulo)");
+                    }
+                }
                 ElementKind::Barcode(b) => {
                     for (is_error, code, params, msg) in b.structural_issues_coded() {
                         if is_error { issues.error_c(code, params, &epath, msg) } else { issues.warn_c(code, params, &epath, msg) }

@@ -76,6 +76,33 @@ export interface MatrixSpec {
   repeatHeader?: boolean;
 }
 
+/** Galeria equivalente à do SSRS, agrupada por família (variações 3D não são suportadas). */
+export const CHART_FAMILIES = {
+  column: ['column', 'stackedColumn', 'percentColumn'],
+  bar: ['bar', 'stackedBar', 'percentBar'],
+  line: ['line', 'smoothLine', 'steppedLine', 'lineMarkers'],
+  area: ['area', 'smoothArea', 'stackedArea', 'percentArea'],
+  shape: ['pie', 'explodedPie', 'doughnut', 'explodedDoughnut', 'funnel', 'pyramid'],
+  range: ['range', 'smoothRange', 'rangeColumn', 'rangeBar', 'stock', 'candlestick', 'errorBar', 'boxPlot'],
+  scatter: ['scatter', 'bubble'],
+  polar: ['polar', 'radar'],
+} as const;
+export type ChartFamily = keyof typeof CHART_FAMILIES;
+export type ChartType = typeof CHART_FAMILIES[ChartFamily][number];
+export const CHART_TYPES: readonly ChartType[] = Object.values(CHART_FAMILIES).flat();
+
+/** Valores fixos por série, na ordem (espelha `ChartType::value_roles` no domínio Rust). */
+export const CHART_VALUE_ROLES: Partial<Record<ChartType, readonly ChartRole[]>> = {
+  range: ['low', 'high'], smoothRange: ['low', 'high'], rangeColumn: ['low', 'high'], rangeBar: ['low', 'high'],
+  stock: ['open', 'high', 'low', 'close'], candlestick: ['open', 'high', 'low', 'close'],
+  errorBar: ['value', 'lower', 'upper'], boxPlot: ['sample'], bubble: ['y', 'size'],
+};
+export type ChartRole = 'low' | 'high' | 'open' | 'close' | 'value' | 'lower' | 'upper' | 'sample' | 'y' | 'size';
+/** Formas: uma série; as fatias são as categorias. */
+export const isSingleSeriesChart = (t: ChartType) => (CHART_FAMILIES.shape as readonly string[]).includes(t);
+/** A categoria é coordenada numérica (X ou ângulo em graus). */
+export const isNumericCategoryChart = (t: ChartType) => t === 'scatter' || t === 'bubble' || t === 'polar';
+
 export type ElementKind =
   | { type: 'label'; text: string }
   | { type: 'expression'; expression: string; format?: string }
@@ -91,6 +118,11 @@ export type ElementKind =
       zebraBackground?: string;
     }
   | ({ type: 'matrix' } & MatrixSpec)
+  | { type: 'chart'; chartType: ChartType; dataSource: string;
+      categoryField: string; valueField: string; seriesField?: string; aggregate: MatrixAggregate;
+      categoryLevels?: string[]; seriesLevels?: string[]; valueCaption?: string; rowFilter?: string;
+      additionalValues?: { field: string; caption: string; aggregate: MatrixAggregate }[];
+      title?: string; legend?: boolean; categoryTitle?: string; valueTitle?: string; dataLabels?: boolean }
   | ({ type: 'barcode' } & BarcodeSpec);
 
 /** Elemento Barcode do `.nrep` (docs/barcode/SRS.md §5.1). Edição completa na fase 6. */

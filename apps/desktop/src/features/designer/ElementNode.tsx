@@ -69,6 +69,11 @@ function ElementNodeImpl({ el, x, y, zoom, selected, onSelect, onDragStart, onDr
       );
       break;
     }
+    case 'chart':
+      body = <><Rect width={w} height={h} fill="#f4f7fa" stroke="#839bb2" />
+        <Text width={w} height={h} align="center" verticalAlign="middle" fontSize={fontPx}
+          text={[el.title || t('element.chart'), t(`chart.${el.chartType}`), el.dataSource].filter(Boolean).join('\n')} /></>;
+      break;
     case 'image':
       body = img ? (
         <KImage image={img} width={w} height={h} />

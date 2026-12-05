@@ -29,12 +29,14 @@ export function TextInput({
   placeholder,
   mono,
   live,
+  list,
 }: {
   value: string;
   onCommit: (v: string) => void;
   placeholder?: string;
   mono?: boolean;
   live?: boolean;
+  list?: string;
 }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
@@ -42,6 +44,7 @@ export function TextInput({
     <input
       className={mono ? 'mono' : undefined}
       value={v}
+      list={list}
       placeholder={placeholder}
       onChange={(e) => {
         setV(e.target.value);

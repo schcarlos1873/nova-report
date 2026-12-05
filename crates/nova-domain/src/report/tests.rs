@@ -225,3 +225,73 @@ fn image_resources_are_validated() {
     assert!(msgs.iter().any(|m| m.contains("'inexistente'")));
     assert_eq!(def.images[0].format_hint().as_deref(), Some("svg"));
 }
+
+#[test]
+fn chart_types_enforce_value_roles_series_and_numeric_categories() {
+    let mut def = ReportDefinition::from_json(include_str!("../../../../examples/vendas_grafico.nrep")).unwrap();
+    let codes = |def: &ReportDefinition| def.validate().into_iter().filter_map(|i| i.code).collect::<Vec<_>>();
+    let set = |def: &mut ReportDefinition, kind: ChartType| {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.chart_type = kind;
+    };
+    // Menos valores que o tipo exige = ainda em configuração (aviso); mais valores = erro.
+    set(&mut def, ChartType::Stock);
+    assert!(codes(&def).contains(&CHART_INCOMPLETE.to_string()));
+    set(&mut def, ChartType::Column);
+    {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.additional_values = (0..2).map(|_| serde_json::from_str(r#"{"field":"valor","aggregate":"max"}"#).unwrap()).collect();
+    }
+    set(&mut def, ChartType::Bubble);
+    assert!(codes(&def).contains(&"chartValueCount".to_string()));
+    {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.additional_values.clear();
+    }
+    set(&mut def, ChartType::Pie);
+    assert!(codes(&def).contains(&"chartSingleSeries".to_string()));
+    set(&mut def, ChartType::Scatter);
+    assert!(!codes(&def).iter().any(|c| c.starts_with("chart")));
+    let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+    c.category_levels.push("regiao".into());
+    assert!(codes(&def).contains(&"chartNumericCategory".to_string()));
+    // Nomes serializados são o contrato com o desktop (CHART_FAMILIES em types.ts).
+    let names: Vec<String> = ChartType::ALL.iter().map(|k| serde_json::to_string(k).unwrap()).collect();
+    assert!(names.contains(&"\"percentColumn\"".into()) && names.contains(&"\"boxPlot\"".into()));
+    assert_eq!(names.iter().collect::<std::collections::BTreeSet<_>>().len(), 32);
+}
+
+#[test]
+fn incomplete_chart_warns_in_preview_but_blocks_export() {
+    let mut def = ReportDefinition::from_json(include_str!("../../../../examples/vendas_grafico.nrep")).unwrap();
+    def.bands[0].elements.truncate(1);
+    fn chart(def: &mut ReportDefinition) -> &mut ChartSpec {
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c
+    }
+    // Estado logo após inserir: sem campo de valor.
+    chart(&mut def).value_field.clear();
+    let issues = def.validate();
+    let incomplete: Vec<_> = issues.iter().filter(|i| i.code.as_deref() == Some(CHART_INCOMPLETE)).collect();
+    assert_eq!(incomplete.len(), 1, "{issues:?}");
+    assert_eq!(incomplete[0].severity, Severity::Warning);
+    assert!(!issues.iter().any(|i| i.severity == Severity::Error), "{issues:?}");
+    def.ensure_valid().unwrap();
+    let Err(crate::DomainError::Validation(errors)) = def.ensure_exportable() else { panic!("exportação deveria bloquear") };
+    assert!(errors.iter().all(|i| i.severity == Severity::Error && i.code.as_deref() == Some(CHART_INCOMPLETE)));
+
+    // Sem consulta, ou com nível vazio, também é incompleto.
+    chart(&mut def).value_field = "valor".into();
+    assert!(!chart(&mut def).is_incomplete());
+    def.ensure_exportable().unwrap();
+    chart(&mut def).category_levels.push(" ".into());
+    assert!(chart(&mut def).is_incomplete());
+    chart(&mut def).category_levels.clear();
+    chart(&mut def).data_source.clear();
+    assert!(chart(&mut def).is_incomplete());
+
+    // Consulta preenchida mas inexistente continua sendo erro.
+    chart(&mut def).data_source = "Renomeada".into();
+    let codes: Vec<_> = def.validate().into_iter().filter(|i| i.severity == Severity::Error).filter_map(|i| i.code).collect();
+    assert!(codes.contains(&"chartUnknownSource".to_string()), "{codes:?}");
+}

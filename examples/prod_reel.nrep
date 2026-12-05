@@ -399,7 +399,7 @@
     {
       "id": "detail_1",
       "type": "detail",
-      "height": 7.0,
+      "height": 2.0,
       "dataSource": "ProdReel",
       "elements": [
         {
@@ -561,7 +561,7 @@
     {
       "id": "group_footer_1",
       "type": "groupFooter",
-      "height": 8.0,
+      "height": 102.0,
       "group": "Maquina",
       "elements": [
         {
@@ -739,6 +739,38 @@
             "color": "#000000",
             "align": "center",
             "verticalAlign": "middle",
+            "borderWidth": 0.0,
+            "borderColor": "#000000",
+            "padding": 0.0
+          }
+        },
+        {
+          "id": "chart_1",
+          "type": "chart",
+          "dataSource": "ProdReel",
+          "chartType": "line",
+          "categoryField": "ReelNum",
+          "valueField": "WeightTurnup",
+          "seriesField": "",
+          "aggregate": "sum",
+          "title": "Produção de Jumbos",
+          "categoryTitle": "",
+          "valueTitle": "",
+          "dataLabels": true,
+          "legend": true,
+          "x": 77.0,
+          "y": 15.0,
+          "width": 144.0,
+          "height": 81.0,
+          "style": {
+            "fontFamily": "Arial",
+            "fontSize": 10.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "color": "#000000",
+            "align": "left",
+            "verticalAlign": "top",
             "borderWidth": 0.0,
             "borderColor": "#000000",
             "padding": 0.0

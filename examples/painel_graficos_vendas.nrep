@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "Painel de vendas — colunas, linha e área",
+    "description": "Três leituras dos mesmos pedidos: faturamento trimestral por região, valor médio e máximo mensal por pedido e quantidade mensal devolvida.",
+    "paperSize": "A4",
+    "margins": { "top": 10, "bottom": 10, "left": 15, "right": 15 }
+  },
+  "dataSources": [{
+    "id": "ds_vendas",
+    "provider": "sqlite",
+    "options": { "path": "vendas.db" },
+    "queries": [{
+      "name": "Pedidos",
+      "sql": "SELECT substr(p.data, 1, 4) AS ano, 'T' || ((CAST(substr(p.data, 6, 2) AS INTEGER) + 2) / 3) AS trimestre, substr(p.data, 1, 7) AS mes, r.nome AS regiao, p.status, p.quantidade, p.valor_total FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN regioes r ON r.id = c.regiao_id ORDER BY p.data, p.id"
+    }]
+  }],
+  "bands": [{
+    "id": "painel", "type": "reportHeader", "height": 260,
+    "elements": [
+      {
+        "id": "titulo", "type": "label", "text": "Painel de vendas",
+        "x": 0, "y": 0, "width": 180, "height": 10,
+        "style": { "fontSize": 18, "bold": true, "color": "#17365D" }
+      },
+      {
+        "id": "faturamento", "type": "chart", "chartType": "column",
+        "title": "Faturamento trimestral por região", "valueTitle": "Valor faturado (R$)",
+        "dataSource": "Pedidos", "categoryField": "ano", "categoryLevels": ["trimestre"],
+        "seriesField": "regiao", "valueField": "valor_total", "aggregate": "sum",
+        "rowFilter": "Fields.status == \"Faturado\"", "legend": true,
+        "x": 0, "y": 12, "width": 180, "height": 80
+      },
+      {
+        "id": "perfil_pedidos", "type": "chart", "chartType": "line",
+        "title": "Valor mensal por pedido — todas as situações", "valueTitle": "Valor por pedido (R$)",
+        "dataSource": "Pedidos", "categoryField": "mes",
+        "valueField": "valor_total", "aggregate": "avg", "valueCaption": "Média",
+        "additionalValues": [{ "field": "valor_total", "aggregate": "max", "caption": "Máximo" }],
+        "legend": true,
+        "x": 0, "y": 96, "width": 180, "height": 80
+      },
+      {
+        "id": "devolucoes", "type": "chart", "chartType": "area",
+        "title": "Volume mensal de devoluções", "valueTitle": "Unidades devolvidas",
+        "dataSource": "Pedidos", "categoryField": "mes",
+        "valueField": "quantidade", "aggregate": "sum", "rowFilter": "Fields.status == \"Devolvido\"",
+        "legend": false, "dataLabels": true,
+        "x": 0, "y": 180, "width": 180, "height": 80
+      }
+    ]
+  }]
+}

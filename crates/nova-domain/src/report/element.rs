@@ -61,6 +61,7 @@ pub enum ElementKind {
     Table(TableSpec),
     /// Matriz (cross-tab) com grupos dinâmicos de linha/coluna e totais.
     Matrix(MatrixSpec),
+    Chart(ChartSpec),
     /// Código de barras codificado por uma extensão (docs/barcode/SRS.md §5.1).
     Barcode(BarcodeSpec),
 }
@@ -71,6 +72,7 @@ impl ElementKind {
         match self {
             ElementKind::Table(t) => Some(&t.data_source),
             ElementKind::Matrix(m) => Some(&m.data_source),
+            ElementKind::Chart(c) => Some(&c.data_source),
             _ => None,
         }
     }
@@ -88,8 +90,123 @@ impl ElementKind {
             ElementKind::Rectangle { .. } => "rectangle",
             ElementKind::Table(_) => "table",
             ElementKind::Matrix(_) => "matrix",
+            ElementKind::Chart(_) => "chart",
             ElementKind::Barcode(_) => "barcode",
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartSpec {
+    pub data_source: String,
+    pub chart_type: ChartType,
+    #[serde(default)]
+    pub category_field: String,
+    pub value_field: String,
+    #[serde(default)]
+    pub series_field: String,
+    pub aggregate: super::MatrixAggregate,
+    /// Níveis internos aos campos de categoria/série originais, de fora para dentro.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub category_levels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series_levels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub additional_values: Vec<ChartValue>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub value_caption: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub row_filter: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub category_title: String,
+    #[serde(default)]
+    pub value_title: String,
+    #[serde(default)]
+    pub data_labels: bool,
+    #[serde(default = "yes")]
+    pub legend: bool,
+}
+
+impl ChartSpec {
+    /// Falta a configuração mínima para desenhar (estado normal logo após inserir o gráfico):
+    /// consulta, campo de valor, campos dos valores/níveis adicionados, quantidade mínima de
+    /// valores do tipo ou a categoria numérica. O preview desenha um aviso no lugar; o PDF bloqueia.
+    pub fn is_incomplete(&self) -> bool {
+        let blank = |s: &str| s.trim().is_empty();
+        let values = 1 + self.additional_values.len();
+        blank(&self.data_source)
+            || blank(&self.value_field)
+            || self.additional_values.iter().any(|v| blank(&v.field))
+            || self.category_levels.iter().chain(&self.series_levels).any(|f| blank(f))
+            || self.chart_type.value_roles().is_some_and(|roles| values < roles.len())
+            || (self.chart_type.numeric_category() && blank(&self.category_field))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartValue {
+    pub field: String,
+    pub aggregate: super::MatrixAggregate,
+    #[serde(default)]
+    pub caption: String,
+}
+
+/// Tipos de gráfico equivalentes à galeria do SSRS (variações 3D não são suportadas:
+/// distorcem a leitura e não têm equivalente determinístico no PDF).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChartType {
+    // Colunas e barras
+    Column, StackedColumn, PercentColumn,
+    Bar, StackedBar, PercentBar,
+    // Linhas e áreas
+    Line, SmoothLine, SteppedLine, LineMarkers,
+    Area, SmoothArea, StackedArea, PercentArea,
+    // Formas (uma série; fatias = categorias)
+    Pie, ExplodedPie, Doughnut, ExplodedDoughnut, Funnel, Pyramid,
+    // Intervalos e estatística
+    Range, SmoothRange, RangeColumn, RangeBar, Stock, Candlestick, ErrorBar, BoxPlot,
+    // Dispersão (categoria numérica = X)
+    Scatter, Bubble,
+    // Polares
+    Polar, Radar,
+}
+
+impl ChartType {
+    pub const ALL: [ChartType; 32] = {
+        use ChartType::*;
+        [Column, StackedColumn, PercentColumn, Bar, StackedBar, PercentBar,
+         Line, SmoothLine, SteppedLine, LineMarkers, Area, SmoothArea, StackedArea, PercentArea,
+         Pie, ExplodedPie, Doughnut, ExplodedDoughnut, Funnel, Pyramid,
+         Range, SmoothRange, RangeColumn, RangeBar, Stock, Candlestick, ErrorBar, BoxPlot,
+         Scatter, Bubble, Polar, Radar]
+    };
+
+    /// Quantidade fixa de valores por série e o papel de cada um, na ordem dos valores.
+    pub fn value_roles(self) -> Option<&'static [&'static str]> {
+        use ChartType::*;
+        Some(match self {
+            Range | SmoothRange | RangeColumn | RangeBar => &["low", "high"],
+            Stock | Candlestick => &["open", "high", "low", "close"],
+            ErrorBar => &["value", "lower", "upper"],
+            BoxPlot => &["sample"],
+            Bubble => &["y", "size"],
+            _ => return None,
+        })
+    }
+
+    /// Formas desenham uma única série cujas fatias são as categorias.
+    pub fn single_series(self) -> bool {
+        use ChartType::*;
+        matches!(self, Pie | ExplodedPie | Doughnut | ExplodedDoughnut | Funnel | Pyramid)
+    }
+
+    /// A categoria é uma coordenada numérica (X ou ângulo em graus), não um rótulo.
+    pub fn numeric_category(self) -> bool {
+        matches!(self, ChartType::Scatter | ChartType::Bubble | ChartType::Polar)
     }
 }
 

@@ -10,6 +10,8 @@ import { FontSelect } from '../../components/FontSelect';
 import { LOCALES, t, useI18n, type MessageKey } from '../../i18n';
 import { formatOptions } from '../../domain/formats';
 import { BarcodeMain, BarcodeMultiSection, BarcodeSections } from '../barcode/BarcodeProps';
+import { draggedPayload, endDrag, isNumeric } from '../designer/dnd';
+import { CHART_TYPES, CHART_VALUE_ROLES, isNumericCategoryChart, isSingleSeriesChart, type ChartType } from '../../domain/types';
 import { MIXED, SINGLE_BANDS, addBand, arrange, common, editSelection, hasText, setFormat, setStyle } from '../../state/commands';
 
 // rótulos traduzidos no momento do render (o painel re-renderiza ao trocar o idioma)
@@ -119,6 +121,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
           </Field>
         )}
         {el.type === 'table' && <TableProps el={el} queries={queries} edit={edit} />}
+        {el.type === 'chart' && <ChartProps el={el} queries={queries} />}
         {el.type === 'matrix' && <MatrixProps el={el} queries={queries} edit={edit} />}
         {el.type === 'barcode' && <BarcodeMain el={el} edit={edit} />}
       </Section>
@@ -158,7 +161,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
         </Section>
       )}
 
-      {el.type !== 'barcode' && <Section title={t('props.appearance')}>
+      {el.type !== 'barcode' && el.type !== 'chart' && <Section title={t('props.appearance')}>
         <Field label={t('props.background')}><ColorInput value={el.style.background} allowEmpty onCommit={(v) => setStyle('background', v)} /></Field>
         <div className="grid2">
           <Field label={t('props.borderWidth')}><NumberInput value={el.style.borderWidth} step={0.25} min={0} onCommit={(v) => setStyle('borderWidth', v)} /></Field>
@@ -171,7 +174,7 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
         <Field label={t('props.visibleWhen')} hint={t('props.visibleHint')}>
           <ExpressionField value={el.visible} placeholder={t('props.always')} onCommit={(v) => edit('visible', (e) => void (e.visible = v))} />
         </Field>
-        {el.type !== 'barcode' && <>
+        {el.type !== 'barcode' && el.type !== 'chart' && <>
         <Field label={t('props.textColorExpr')} hint={t('props.textColorHint')}>
           <ExpressionField value={el.colorExpression} placeholder={t('props.fixed')} onCommit={(v) => edit('colorExpr', (e) => void (e.colorExpression = v))} />
         </Field>
@@ -182,6 +185,109 @@ function ElementProps({ el, band }: { el: ReportElement; band: Band }) {
       </Section>
     </div>
   );
+}
+
+type ChartElement = Extract<ReportElement, { type: 'chart' }>;
+
+function ChartProps({ el, queries }: { el: ChartElement; queries: string[] }) {
+  const edit = useElementEditor(el.id);
+  const fields = useUi((s) => s.fields[el.dataSource]);
+  const listId = `fields-${el.id}`;
+  function set<K extends keyof ChartElement>(key: K, value: ChartElement[K]) {
+    edit(key, (element) => { if (element.type === 'chart') Object.assign(element, { [key]: value }); });
+  }
+  const values = [{ field: el.valueField, aggregate: el.aggregate, caption: el.valueCaption ?? '' }, ...(el.additionalValues ?? [])];
+  const roles = CHART_VALUE_ROLES[el.chartType];
+  const single = isSingleSeriesChart(el.chartType);
+  const numeric = isNumericCategoryChart(el.chartType);
+  // Tipos com valores fixos (intervalo, ações, bolhas...) recebem as posições que faltam;
+  // nada é descartado: excesso aparece como erro de validação para o usuário decidir.
+  function changeType(chartType: ChartType) {
+    const need = CHART_VALUE_ROLES[chartType]?.length ?? 0;
+    edit('chartType', e => {
+      if (e.type !== 'chart') return;
+      e.chartType = chartType;
+      const extra = e.additionalValues ?? [];
+      while (1 + extra.length < need) extra.push({ field: '', caption: '', aggregate: e.aggregate });
+      e.additionalValues = extra;
+    });
+  }
+  function saveValues(next: typeof values) {
+    const [first, ...additionalValues] = next;
+    edit('values', e => {
+      if (e.type === 'chart') Object.assign(e, { valueField: first.field, aggregate: first.aggregate, valueCaption: first.caption, additionalValues });
+    });
+  }
+  function dropZone(add: (field: string, numeric: boolean) => void) {
+    return {
+      onDragOver(event: React.DragEvent) {
+        const p = draggedPayload();
+        if (p?.field && p.query === el.dataSource) event.preventDefault();
+      },
+      onDrop(event: React.DragEvent) {
+        const p = draggedPayload(event);
+        if (!p?.field) return;
+        event.preventDefault();
+        event.stopPropagation();
+        endDrag();
+        if (p.query === el.dataSource) add(p.field, isNumeric(p.dataType));
+      },
+    };
+  }
+  function groups(axis: 'category' | 'series') {
+    const first = axis === 'category' ? 'categoryField' : 'seriesField';
+    const rest = axis === 'category' ? 'categoryLevels' : 'seriesLevels';
+    const names = [el[first] ?? '', ...(el[rest] ?? [])];
+    const save = (next: string[]) => edit(rest, e => {
+      if (e.type === 'chart') { e[first] = next[0] ?? ''; e[rest] = next.slice(1); }
+    });
+    const fixed = axis === 'category' && numeric;
+    if (axis === 'series' && single) return <p className="muted small">{t('chart.hint.singleSeries')}</p>;
+    return <section {...dropZone(field => save(names[0] && !fixed ? [...names, field] : [field, ...names.slice(1)]))}>
+      <h4>{t(axis === 'category' ? 'chart.categories' : 'chart.series')} {!fixed && <small>{t('props.outerToInner')}</small>}</h4>
+      {fixed && <p className="muted small">{t('chart.hint.numericCategory')}</p>}
+      {names.map((name, index) => <div className="row" key={index}>
+        <Field label={t(`chart.${first}`)}><TextInput list={listId} value={name}
+          onCommit={v => save(names.map((n, i) => i === index ? v : n))} /></Field>
+        <button title={t('props.removeGroup')} onClick={() => save(names.filter((_, i) => i !== index))}>×</button>
+      </div>)}
+      {!fixed && <button disabled={names.some(n => !n)} onClick={() => save([...names, ''])}>{t('props.addGroup')}</button>}
+    </section>;
+  }
+  function addValue(field: string, numeric = true) {
+    const value = { field, aggregate: numeric ? 'sum' as const : 'count' as const, caption: '' };
+    const free = values.findIndex(v => !v.field);
+    if (free >= 0) saveValues(values.map((v, i) => i === free ? { ...v, field, aggregate: value.aggregate } : v));
+    else if (!roles && !single && values.length < 6) saveValues([...values, value]);
+  }
+  return <>
+    <Field label={t('props.dataQuery')}><Select value={el.dataSource} options={queries} onChange={(v) => set('dataSource', v)} /></Field>
+    <Field label={t('chart.type')}><Select value={el.chartType} options={CHART_TYPES.map(value => ({ value, label: t(`chart.${value}`) }))}
+      onChange={changeType} /></Field>
+    <datalist id={listId}>{fields?.map(f => <option key={f.name} value={f.name} />)}</datalist>
+    {groups('category')}
+    <Field label={t('chart.filter')}><ExpressionField value={el.rowFilter} onCommit={v => set('rowFilter', v ?? '')} /></Field>
+    {groups('series')}
+    <section {...dropZone(addValue)}>
+      <h4>{t('props.values')}</h4>
+      {el.chartType === 'boxPlot' && <p className="muted small">{t('chart.hint.boxPlot')}</p>}
+      {values.map((value, index) => {
+        const change = (patch: Partial<typeof value>) => saveValues(values.map((v, i) => i === index ? { ...v, ...patch } : v));
+        return <div className="table-col" key={index}>
+          <Field label={roles?.[index] ? t(`chart.role.${roles[index]}`) : t('chart.valueField')}><TextInput list={listId} value={value.field} onCommit={field => change({ field })} /></Field>
+          <Field label={t('props.label')}><TextInput value={value.caption} onCommit={caption => change({ caption })} /></Field>
+          {el.chartType !== 'boxPlot' && <Field label={t('chart.aggregate')}><Select value={value.aggregate} options={aggregateOptions()} onChange={aggregate => change({ aggregate })} /></Field>}
+          {values.length > (roles?.length ?? 1) && <button onClick={() => saveValues(values.filter((_, i) => index !== i))}>{t('props.removeValue')}</button>}
+        </div>;
+      })}
+      {!roles && !single && <button disabled={!values[0].field || values.length >= 6} onClick={() => addValue('')}>{t('props.addValue')}</button>}
+    </section>
+    <Field label={t('report.title')}><TextInput value={el.title ?? ''} onCommit={v => set('title', v)} /></Field>
+    {(['categoryTitle', 'valueTitle'] as const).map(key =>
+      <Field label={t(`chart.${key}`)} key={key}><TextInput value={el[key] ?? ''} onCommit={v => set(key, v)} /></Field>)}
+    <Toggle label={t('chart.legend')} checked={el.legend !== false} onChange={v => set('legend', v)} />
+    <Toggle label={t('chart.dataLabels')} checked={!!el.dataLabels} onChange={v => set('dataLabels', v)} />
+  </>;
 }
 
 function TableProps({

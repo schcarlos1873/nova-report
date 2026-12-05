@@ -29,6 +29,7 @@ const PREFIX: Record<ElementType, string> = {
   rectangle: 'rct',
   table: 'tbl',
   matrix: 'mtx',
+  chart: 'chart',
   barcode: 'bc',
 };
 
@@ -88,6 +89,10 @@ export function createElement(
         width: 50,
         height: 15,
       };
+      break;
+    case 'chart':
+      el = { ...base, type, chartType: 'column', dataSource: queries[0] ?? '', categoryField: '',
+        valueField: '', aggregate: 'sum', legend: true, width: 120, height: 65 };
       break;
     case 'matrix':
       el = {

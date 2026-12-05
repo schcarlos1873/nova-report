@@ -88,6 +88,31 @@ fn group_breaks_and_aggregates() {
 }
 
 #[test]
+fn chart_round_trip_preview_and_pdf() {
+    let def = ReportDefinition::from_json(include_str!("../../../../../examples/vendas_grafico.nrep")).unwrap();
+    def.ensure_valid().unwrap();
+    let json = def.to_canonical_json().unwrap();
+    assert_eq!(ReportDefinition::from_json(&json).unwrap(), def);
+    let mut builder = DataFrameBuilder::new(vec![
+        ("ano".into(), ColumnKind::Text), ("regiao".into(), ColumnKind::Text), ("valor".into(), ColumnKind::Float),
+    ]);
+    builder.push_row(vec![CellValue::Text("2025".into()), CellValue::Text("A & B".into()), CellValue::Float(-12.)]);
+    builder.push_row(vec![CellValue::Text("2025".into()), CellValue::Text("Sul".into()), CellValue::Float(20.)]);
+    let mut ctx = DataContext::default();
+    ctx.datasets.insert("Pedidos".into(), builder.finish().unwrap());
+    let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    assert!(matches!(out.flow_bands[0].elements[0], RenderedElement::Image { .. }));
+    let RenderedElement::Image { virtual_path, .. } = &out.flow_bands[0].elements[1] else { panic!("segundo gráfico ausente") };
+    let svg = std::str::from_utf8(&out.assets[virtual_path]).unwrap();
+    assert!(svg.contains("Sul") && svg.contains("Máximo") && !svg.contains("A &amp; B"));
+    let doc = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap();
+    assert_eq!(doc.page_count(), 1);
+    assert!(doc.page_svg(0).unwrap().starts_with("<svg"));
+    assert!(doc.to_pdf().unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
 fn compiles_to_multi_page_pdf_and_svg() {
     let def = report();
     let ctx = data(240);
@@ -342,4 +367,50 @@ fn matrix_round_trips_and_validates() {
     assert!(msgs.iter().any(|m| m.contains("duplicado")), "{msgs:?}");
     assert!(msgs.iter().any(|m| m.contains("expressão vazia")), "{msgs:?}");
     assert!(!def.is_parameter_only_query("Vendas"));
+}
+
+#[test]
+fn every_chart_type_validates_and_compiles_to_pdf() {
+    use nova_domain::report::{ChartType, ElementKind};
+    let base = ReportDefinition::from_json(include_str!("../../../../../examples/vendas_grafico.nrep")).unwrap();
+    let mut builder = DataFrameBuilder::new(vec![
+        ("ano".into(), ColumnKind::Int), ("regiao".into(), ColumnKind::Text), ("valor".into(), ColumnKind::Float),
+    ]);
+    for (ano, regiao, valor) in [(2024, "Sul", 10.), (2024, "Norte", 4.), (2025, "Sul", 20.), (2025, "Norte", 7.), (2026, "Sul", 15.)] {
+        builder.push_row(vec![CellValue::Int(ano), CellValue::Text(regiao.into()), CellValue::Float(valor)]);
+    }
+    let mut ctx = DataContext::default();
+    ctx.datasets.insert("Pedidos".into(), builder.finish().unwrap());
+    for kind in ChartType::ALL {
+        let mut def = base.clone();
+        def.bands[0].elements.truncate(1);
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.chart_type = kind;
+        if kind.single_series() { c.series_field.clear(); }
+        let extra = kind.value_roles().map_or(0, |r| r.len() - 1);
+        c.additional_values = (0..extra).map(|_| serde_json::from_str(r#"{"field":"valor","aggregate":"max"}"#).unwrap()).collect();
+        def.ensure_valid().unwrap_or_else(|e| panic!("{kind:?}: {e:?}"));
+        let out = ReportProcessor::new(&def, &ctx, None).process().unwrap();
+        assert!(out.warnings.is_empty(), "{kind:?}: {:?}", out.warnings);
+        let doc = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap();
+        assert!(doc.to_pdf().unwrap().starts_with(b"%PDF"), "{kind:?}");
+    }
+}
+
+#[test]
+fn incomplete_chart_renders_placeholder_without_querying_data() {
+    use nova_domain::report::ElementKind;
+    let mut def = ReportDefinition::from_json(include_str!("../../../../../examples/vendas_grafico.nrep")).unwrap();
+    def.bands[0].elements.truncate(1);
+    let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+    c.value_field.clear();
+    c.data_source.clear();
+    // Nenhum dataset carregado: o quadro não depende de dados.
+    let out = ReportProcessor::new(&def, &DataContext::default(), None).process().unwrap();
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let RenderedElement::Image { virtual_path, .. } = &out.flow_bands[0].elements[0] else { panic!("quadro ausente") };
+    let svg = std::str::from_utf8(&out.assets[virtual_path]).unwrap();
+    assert!(svg.contains("Configure o gráfico"), "{svg}");
+    let doc = ReportCompiler::new(FONTS.clone()).compile(&out).unwrap();
+    assert!(doc.page_svg(0).unwrap().starts_with("<svg"));
 }

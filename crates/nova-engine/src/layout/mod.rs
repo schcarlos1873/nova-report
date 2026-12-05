@@ -3,6 +3,7 @@
 
 mod assets;
 pub mod barcode;
+mod chart;
 mod matrix;
 mod processor;
 

@@ -1,13 +1,14 @@
 // Arrastar e soltar da árvore "Dados do Relatório" para o canvas.
 // O payload também fica em memória durante o arraste: `dragover` não pode ler `dataTransfer`
 // (necessário para o destaque do destino) e alguns WebViews descartam tipos MIME customizados.
-import { IMAGE_REF_PREFIX, type Band, type ElementType, type ReportDefinition, type ReportElement, type SymbologyDescriptor, type TableColumn } from '../../domain/types';
+import { IMAGE_REF_PREFIX, type Band, type ChartType, type ElementType, type ReportDefinition, type ReportElement, type SymbologyDescriptor, type TableColumn } from '../../domain/types';
 import { createElement } from '../../domain/factory';
 import { barcodeDefaults } from '../../state/barcodes';
 import { t } from '../../i18n';
 
 export interface DropPayload {
   elementType?: ElementType;
+  chartType?: ChartType;
   /** Expressão pronta (campos internos, parâmetros): vira um elemento expressão. */
   expression?: string;
   format?: string;
@@ -202,6 +203,9 @@ export function elementForPayload(report: ReportDefinition, p: DropPayload, x: n
     const extra = barcodeDefaults(p.barcode);
     const width = extra.width ?? 50;
     return createElement(report, 'barcode', Math.max(0, Math.min(x, widthMm - width)), y, extra);
+  }
+  if (p.elementType === 'chart' && p.chartType) {
+    return createElement(report, 'chart', x, y, { chartType: p.chartType });
   }
   return p.elementType ? createElement(report, p.elementType, x, y) : undefined;
 }

@@ -53,3 +53,7 @@ Thumbs.db
 
 # cache do build do Zint em WASM
 tools/zint-wasm/.cache/
+
+# Arquivos de tarefa do time de agentes (efêmeros; decisões duráveis vão para docs/)
+.claude/team/tasks/*
+!.claude/team/tasks/_TEMPLATE.md

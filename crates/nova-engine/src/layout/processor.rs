@@ -37,6 +37,8 @@ pub struct ReportProcessor<'a> {
     symbologies: HashMap<(String, String), SymbologyDescriptor>,
     /// Cache por (extensão, simbologia, dados, opções) dentro do render (RNF-BC-PRF-03).
     barcode_cache: HashMap<String, Result<BarcodePlot, EncodeError>>,
+    /// Cada gráfico usa toda a sua consulta, inclusive em bandas repetidas.
+    chart_assets: HashMap<String, Option<String>>,
 }
 
 impl<'a> ReportProcessor<'a> {
@@ -64,6 +66,7 @@ impl<'a> ReportProcessor<'a> {
             barcodes: None,
             symbologies: HashMap::new(),
             barcode_cache: HashMap::new(),
+            chart_assets: HashMap::new(),
         }
     }
 
@@ -481,9 +484,48 @@ impl<'a> ReportProcessor<'a> {
                 ))
             }
             ElementKind::Barcode(spec) => Some((self.render_barcode(el, spec), bottom)),
+            ElementKind::Chart(spec) => {
+                let virtual_path = if let Some(cached) = self.chart_assets.get(&el.id) {
+                    cached.clone()
+                } else if spec.is_incomplete() {
+                    let svg = super::chart::placeholder(spec, el.width, el.height);
+                    let path = self.assets.resolve(&format!("data:image/svg+xml,{svg}"))
+                        .map_err(|e| self.warn(&el.id, e)).ok();
+                    self.chart_assets.insert(el.id.clone(), path.clone());
+                    path
+                } else {
+                    let path = self.chart_dataset(spec)
+                        .and_then(|df| super::chart::draw(spec, &df))
+                        .and_then(|svg| self.assets.resolve(&format!("data:image/svg+xml,{svg}")))
+                        .map_err(|e| self.warn(&el.id, e)).ok();
+                    self.chart_assets.insert(el.id.clone(), path.clone());
+                    path
+                }?;
+                Some((RenderedElement::Image {
+                    x_mm: el.x, y_mm: el.y, width_mm: el.width, height_mm: el.height,
+                    virtual_path, fit: "contain".into(),
+                }, bottom))
+            }
             ElementKind::Table(spec) => self.render_table(el, spec).map(|t| (t, bottom)),
             ElementKind::Matrix(spec) => self.render_matrix(el, spec).map(|t| (t, bottom)),
         }
+    }
+
+    fn chart_dataset(&mut self, spec: &nova_domain::report::ChartSpec) -> Result<DataFrame, String> {
+        let df = self.data.dataset(&spec.data_source).map_err(|e| e.to_string())?.clone();
+        if spec.row_filter.trim().is_empty() { return Ok(df); }
+
+        let ((start, len), current) = self.engine.position();
+        self.engine.set_dataset(Some(df.clone()));
+        let mask: Result<polars::prelude::BooleanChunked, String> = (0..df.height()).map(|row| {
+            self.engine.set_row(Some(row));
+            let value = self.engine.eval(&spec.row_filter).map_err(|e| format!("filtro, linha {}: {e}", row + 1))?;
+            value.as_bool().map_err(|_| format!("filtro, linha {}: esperado verdadeiro ou falso", row + 1))
+        }).collect();
+        self.engine.set_dataset(self.main.clone());
+        self.engine.set_range(start, len);
+        self.engine.set_row(current);
+        df.filter(&mask?).map_err(|e| e.to_string())
     }
 
     /// Tabelas usam seu próprio dataset; o contexto do relatório é restaurado ao final.

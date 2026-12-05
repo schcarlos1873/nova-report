@@ -195,8 +195,7 @@ export function insertElement(type: ElementType, extra: Partial<ReportElement> =
     const b = d.bands.find((x) => x.id === band.id);
     if (!b) return;
     b.elements.push(el);
-    // barcodes têm altura mínima útil: a banda cresce para caber o símbolo inteiro
-    if (type === 'barcode' && el.y + el.height > b.height) b.height = Math.ceil(el.y + el.height + 1);
+    if ((type === 'barcode' || type === 'chart') && el.y + el.height > b.height) b.height = Math.ceil(el.y + el.height + 1);
   });
   useUi.getState().select([el.id], band.id);
 }
@@ -308,7 +307,7 @@ export async function removeDataSource(id: string) {
 function renameQueryRefs(d: Draft<ReportDefinition>, old: string, name: string) {
   for (const b of d.bands) {
     if (b.dataSource === old) b.dataSource = name;
-    for (const e of b.elements) if ((e.type === 'table' || e.type === 'matrix') && e.dataSource === old) e.dataSource = name;
+    for (const e of b.elements) if ((e.type === 'table' || e.type === 'matrix' || e.type === 'chart') && e.dataSource === old) e.dataSource = name;
   }
   for (const p of d.parameters) if (p.availableValues?.query === old) p.availableValues.query = name;
   for (const img of d.images ?? []) if (img.query === old) img.query = name;

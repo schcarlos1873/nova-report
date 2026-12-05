@@ -19,13 +19,13 @@ pub use barcode::{
 };
 pub use data_source::{DataSourceDef, ProcedureParam, ProviderKind, QueryDef, QueryKind};
 pub use element::{
-    Align, ElementKind, ImageFit, LineDirection, ReportElement, Style, TableColumn, TableSpec,
+    Align, ChartSpec, ChartType, ElementKind, ImageFit, LineDirection, ReportElement, Style, TableColumn, TableSpec,
     VerticalAlign,
 };
 pub use matrix::{MatrixAggregate, MatrixGroup, MatrixSpec, MatrixValue, SortDirection};
 pub use image::{IMAGE_REF_PREFIX, ImageKind, ImageResource, image_ref};
 pub use geometry::{Margins, Orientation, PageGeometry, PaperSize, PaperSizeMm};
-pub use validation::{Severity, ValidationIssue};
+pub use validation::{CHART_INCOMPLETE, Severity, ValidationIssue};
 
 use serde::{Deserialize, Serialize};
 
@@ -275,6 +275,18 @@ impl ReportDefinition {
     pub fn ensure_valid(&self) -> DomainResult<()> {
         let errors: Vec<_> =
             self.validate().into_iter().filter(|i| i.severity == Severity::Error).collect();
+        if errors.is_empty() { Ok(()) } else { Err(DomainError::Validation(errors)) }
+    }
+
+    /// Como `ensure_valid`, mas avisos que deixariam um buraco no documento final
+    /// (gráfico incompleto) viram erro. Usado na exportação para PDF/Typst.
+    pub fn ensure_exportable(&self) -> DomainResult<()> {
+        let errors: Vec<_> = self.validate().into_iter()
+            .filter_map(|mut i| {
+                if i.code.as_deref() == Some(CHART_INCOMPLETE) { i.severity = Severity::Error; }
+                (i.severity == Severity::Error).then_some(i)
+            })
+            .collect();
         if errors.is_empty() { Ok(()) } else { Err(DomainError::Validation(errors)) }
     }
 }

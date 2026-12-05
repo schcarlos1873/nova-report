@@ -7,6 +7,7 @@ import { LOCALES, t, useI18n, useT, type MessageKey } from '../../i18n';
 import { useTheme, type ThemePref } from '../../state/theme';
 import { findElement, useReport } from '../../state/reportStore';
 import { BarcodeGallery } from '../barcode/BarcodeGallery';
+import { InsertChartMenu } from './InsertChartMenu';
 import { QUICK_SYMBOLOGIES, findSymbology, useSymbologies } from '../../state/barcodes';
 import { useUi, type RibbonTab } from '../../state/uiStore';
 import * as cmd from '../../state/commands';
@@ -458,6 +459,7 @@ export function Ribbon() {
                     drag={{ elementType: t.type, label: t.label }}
                     disabled={off(true, '')} />
                 ))}
+                <InsertChartMenu disabled={!design} />
               </Group>
               <BarcodeGroup />
               <Group label={tr('insert.bands')}>

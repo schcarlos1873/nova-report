@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "meta": { "title": "Vendas por região", "paperSize": "A4" },
+  "dataSources": [{
+    "id": "ds_vendas",
+    "provider": "sqlite",
+    "options": { "path": "vendas.db" },
+    "queries": [{
+      "name": "Pedidos",
+      "sql": "SELECT r.nome AS regiao, substr(p.data, 1, 4) AS ano, p.valor_total AS valor FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN regioes r ON r.id = c.regiao_id ORDER BY ano, regiao"
+    }]
+  }],
+  "bands": [{
+    "type": "reportHeader", "height": 184,
+    "elements": [{
+      "id": "vendas", "type": "chart", "chartType": "column",
+      "dataSource": "Pedidos", "categoryField": "ano", "seriesField": "regiao",
+      "valueField": "valor", "aggregate": "sum", "title": "Vendas por região",
+      "categoryTitle": "Ano", "valueTitle": "Valor (R$)", "legend": true,
+      "x": 0, "y": 0, "width": 165, "height": 90
+    }, {
+      "id": "faixa", "type": "chart", "chartType": "column",
+      "dataSource": "Pedidos", "categoryField": "ano", "categoryLevels": ["regiao"],
+      "valueField": "valor", "aggregate": "avg", "valueCaption": "Média",
+      "additionalValues": [{ "field": "valor", "aggregate": "max", "caption": "Máximo" }],
+      "rowFilter": "Fields.valor > 0", "title": "Vendas positivas: média e máximo",
+      "valueTitle": "Valor (R$)", "x": 0, "y": 92, "width": 165, "height": 90
+    }]
+  }]
+}

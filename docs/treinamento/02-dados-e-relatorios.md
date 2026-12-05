@@ -145,6 +145,29 @@ Cada célula resume os registros que pertencem simultaneamente ao grupo da linha
 - Se um cruzamento não tiver registros, será mostrada a **Célula vazia** configurada; isso não significa necessariamente que o valor seja zero.
 - Valores nulos nos campos de grupo aparecem com o texto de **Rótulo de nulo**.
 
+## Gráfico
+
+Em **Inserir → Gráficos ▾**, clique na miniatura **Colunas**, **Linha** ou **Área** para inserir um novo gráfico na banda selecionada. Você também pode arrastar a miniatura até a banda desejada. Para exibir um único resumo de vendas, use o cabeçalho ou rodapé do relatório. Para mudar um gráfico existente, selecione-o e altere **Tipo de gráfico** nas propriedades: a consulta, os grupos e as medidas são preservados.
+
+Em **Dados (query)**, escolha a consulta. Use o **Campo de categoria** para os grupos do eixo horizontal (por exemplo, ano), o **Campo de valor** para a medida (valor da venda) e **Agregação** para o cálculo (soma das vendas). Para comparar regiões lado a lado em cada ano, selecione região no **Campo de série**. Deixe esse campo vazio para mostrar uma série por medida. Você também pode arrastar campos dessa consulta do painel **Dados do Relatório** para **Grupos de categoria**, **Grupos de série** ou **Valores**.
+
+Use **Colunas** para comparar categorias, **Linha** para acompanhar uma sequência ou **Área** para destacar sua magnitude. A sequência segue a ordem dos registros da consulta; para períodos, use uma consulta ordenada cronologicamente. Preencha os títulos dos eixos com as unidades, como “Valor (R$)”. Ative **Legenda** para identificar as séries e **Mostrar valores** quando houver poucos pontos.
+
+### Grupos e valores dinâmicos
+
+Selecione o gráfico e arraste campos da consulta, em **Dados do Relatório**, para uma das três áreas do painel de propriedades. Também é possível escolher ou digitar os nomes dos campos no painel.
+
+- **Grupos de categoria:** adicione **Ano** e depois **Região** para ver as regiões dentro de cada ano. Sem categorias, o gráfico resume toda a consulta em uma categoria **Total**.
+- **Grupos de série:** adicione **Canal** para obter uma série por canal encontrado na consulta. Se entrar um canal novo, sua série aparece quando você atualizar os dados. Um segundo grupo subdivide cada canal.
+- **Valores:** use **+ Valor** para combinar medidas. Para comparar o valor médio e o máximo de venda, adicione duas vezes o campo de valor, escolha **Média** e **Máximo** e dê a cada um desses valores um rótulo distinto. Sem grupos de série, cada medida forma uma série fixa. Com três canais e duas medidas, a legenda terá seis séries.
+- **Filtro de registros do gráfico:** no editor de expressão, indique quais registros entram no cálculo. Por exemplo, a condição `Fields.valor > 0` exclui vendas de valor zero ou negativo **antes** de calcular a média. Outros gráficos que usam a mesma consulta continuam usando todos os registros.
+
+No exemplo **vendas_grafico**, compare os dois gráficos do relatório: o primeiro separa as vendas por região na legenda; o segundo usa a região no eixo de categorias e compara duas medidas apenas para vendas positivas.
+
+Abra [Painel de vendas — colunas, linha e área](../../examples/painel_graficos_vendas.nrep) para comparar os três tipos na mesma página. As **colunas** mostram apenas pedidos faturados, por trimestre e região. As **linhas** comparam a média e o máximo considerando todos os pedidos de cada mês. A **área** mostra quantas unidades foram devolvidas em cada mês com devoluções.
+
+Abra a pré-visualização para ver o resultado com dados reais. Uma categoria ausente aparece como “(sem valor)”; medidas ausentes deixam lacunas. O limite é de 32 categorias e seis séries: se for excedido, o gráfico não é desenhado e o aviso pede para filtrar a consulta. O PDF preserva o gráfico; Excel e CSV exportam os dados. O exemplo **vendas_grafico** mostra a configuração completa.
+
 ## Imagens e códigos de barras
 
 Uma imagem pode ser usada para logotipos ou ilustrações. Escolha uma origem disponível e confira o ajuste dentro da área do elemento.

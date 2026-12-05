@@ -186,6 +186,12 @@ Cada valor é uma medida calculada para o cruzamento de grupos:
 
 Escolha a agregação pelo significado do dado. Por exemplo, somar valores monetários costuma fazer sentido; somar códigos de identificação, normalmente não.
 
+### Gráfico
+
+Use **+ Grupo** para acrescentar níveis internos de categoria ou de série, e **+ Valor** para acrescentar medidas. Cada valor tem um campo, uma agregação e um rótulo de legenda. O **Filtro de registros do gráfico** aceita uma condição verdadeira ou falsa e restringe apenas os registros daquele gráfico, antes da agregação.
+
+**Campo de categoria** identifica os grupos; **Campo de série** subdivide cada grupo, por exemplo por região. **Campo de valor** fornece os dados para a **Agregação**: use soma para faturamento ou média para valor médio de uma venda. Os títulos dos eixos descrevem as categorias e a unidade de medida. A legenda identifica as cores e **Mostrar valores** escreve o resultado em cada ponto. Veja o [exemplo de configuração](02-dados-e-relatorios.md#gráfico).
+
 ### Código de barras
 
 As propriedades detalhadas do código de barras também estão no capítulo [Criando relatórios e trabalhando com dados](02-dados-e-relatorios.md#imagens-e-códigos-de-barras).

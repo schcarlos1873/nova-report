@@ -101,4 +101,7 @@ A introspecção usa `INFORMATION_SCHEMA` (PostgreSQL/MySQL/SQL Server), `sqlite
 * Cliente gRPC (Tier 3), ADBC, ClickHouse/DuckDB e cofre AES-256-GCM do Portal (Fase 2).
 * Preview transfere o SVG de todas as páginas; para relatórios muito longos, buscar páginas sob demanda.
 * `can_grow` usa estimativa de largura de caractere em vez de medição real do Typst.
-* Sub-relatórios, gráficos e códigos de barras ainda não existem como elementos.
+* Sub-relatórios ainda não existem como elementos.
+* Gráficos (`chart`) usam uma consulta por elemento. O engine agrega as linhas na ordem
+  da consulta e incorpora o SVG ao mesmo conjunto de recursos usado pelo preview e PDF.
+  CSV e XLSX continuam exportando dados, sem o desenho do gráfico.

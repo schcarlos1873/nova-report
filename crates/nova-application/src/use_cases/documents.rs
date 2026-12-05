@@ -70,6 +70,7 @@ impl DocumentService {
                 }
                 match &el.kind {
                     ElementKind::Expression { expression, .. } => check(p.clone(), expression),
+                    ElementKind::Chart(c) if !c.row_filter.trim().is_empty() => check(format!("{p}.rowFilter"), &c.row_filter),
                     ElementKind::Table(t) => {
                         for c in &t.columns {
                             check(format!("{p}.columns[{}]", c.header), &c.expression);

@@ -362,6 +362,7 @@ impl RenderService {
                 .map_err(|e| AppError::Join(e.to_string()))?
             }
             ExportFormat::Pdf | ExportFormat::Typst => {
+                def.ensure_exportable()?;
                 let (rendered, _, _) = self.render(def, raw_params, base_dir, true).await?;
                 if format == ExportFormat::Typst {
                     return Ok(TypstTranspiler::generate_source(&rendered).into_bytes());

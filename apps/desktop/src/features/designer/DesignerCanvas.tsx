@@ -262,7 +262,12 @@ export function DesignerCanvas() {
     } else {
       const el = elementForPayload(r, payload, pt.x, pt.y, widthMm);
       if (!el) return;
-      update((d) => void d.bands.find((b) => b.id === band.id)?.elements.push(el));
+      update((d) => {
+        const target = d.bands.find((b) => b.id === band.id);
+        if (!target) return;
+        target.elements.push(el);
+        if (el.type === 'chart' && el.y + el.height > target.height) target.height = Math.ceil(el.y + el.height + 1);
+      });
       select([el.id], band.id);
     }
   };
@@ -493,4 +498,3 @@ function VerticalRuler({ y, h, ppm }: { y: number; h: number; ppm: number }) {
     />
   );
 }
-
