@@ -295,3 +295,25 @@ fn incomplete_chart_warns_in_preview_but_blocks_export() {
     let codes: Vec<_> = def.validate().into_iter().filter(|i| i.severity == Severity::Error).filter_map(|i| i.code).collect();
     assert!(codes.contains(&"chartUnknownSource".to_string()), "{codes:?}");
 }
+
+#[test]
+fn every_chart_type_survives_save_and_reopen_with_its_fields() {
+    let base = ReportDefinition::from_json(include_str!("../../../../examples/vendas_grafico.nrep")).unwrap();
+    for kind in ChartType::ALL {
+        let mut def = base.clone();
+        let ElementKind::Chart(c) = &mut def.bands[0].elements[0].kind else { panic!() };
+        c.chart_type = kind;
+        if kind.single_series() { c.series_field.clear(); }
+        c.row_filter = "Fields.regiao == Parent.regiao".into();
+        c.data_labels = true;
+        let extra = kind.value_roles().map_or(0, |r| r.len() - 1);
+        c.additional_values = (0..extra)
+            .map(|i| serde_json::from_value(serde_json::json!({"field": "valor", "aggregate": "max", "caption": format!("v{i}")})).unwrap())
+            .collect();
+        let json = def.to_canonical_json().unwrap();
+        let reopened = ReportDefinition::from_json(&json).unwrap();
+        assert_eq!(reopened, def, "{kind:?}");
+        let ElementKind::Chart(r) = &reopened.bands[0].elements[0].kind else { panic!() };
+        assert_eq!((r.chart_type, r.additional_values.len(), r.row_filter.as_str()), (kind, extra, "Fields.regiao == Parent.regiao"));
+    }
+}

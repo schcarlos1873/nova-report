@@ -1,0 +1,1236 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "Galeria de gráficos",
+    "description": "Um gráfico de cada um dos 32 tipos e casos de borda (negativos, zero, uma categoria, uma ou várias séries, 14 categorias, rótulos longos, pizza e rosca larga, quadrada e estreita, negativo em pizza e gráfico vinculado por linha na banda Detail com Parent.<campo>). Todos os dados vêm de vendas.db por SQL: OHLC (Cotacao) usa funções de janela first_value/last_value por mês, bolhas (Produtos) agregam por produto e o polar converte o mês em ângulo (30° por mês). As páginas 2 a 7 são cabeçalhos de grupos de chave constante, um por página.",
+    "paperSize": "A4",
+    "margins": {
+      "top": 10,
+      "bottom": 10,
+      "left": 10,
+      "right": 10
+    }
+  },
+  "dataSources": [
+    {
+      "id": "ds_vendas",
+      "provider": "sqlite",
+      "options": {
+        "path": "vendas.db"
+      },
+      "queries": [
+        {
+          "name": "Regioes",
+          "sql": "SELECT nome AS regiao FROM regioes ORDER BY id"
+        },
+        {
+          "name": "Pedidos",
+          "sql": "SELECT substr(p.data, 1, 7) AS mes, 'T' || ((CAST(substr(p.data, 6, 2) AS INTEGER) + 2) / 3) AS trimestre, 'Semana ' || strftime('%W', p.data) AS semana, r.nome AS regiao, p.status, p.quantidade, p.valor_total, pr.descricao AS produto, c.nome AS cliente, CASE WHEN p.status = 'Pendente' THEN p.valor_total ELSE 0 END AS valor_pendente FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN regioes r ON r.id = c.regiao_id JOIN produtos pr ON pr.id = p.produto_id ORDER BY p.data, p.id"
+        },
+        {
+          "name": "Meta",
+          "sql": "SELECT substr(data, 1, 7) AS mes, SUM(valor_total) - 300000 AS diferenca FROM pedidos GROUP BY mes ORDER BY mes"
+        },
+        {
+          "name": "Cotacao",
+          "sql": "SELECT mes, abertura, fechamento, valor_total FROM (SELECT substr(data, 1, 7) AS mes, valor_total, first_value(valor_total) OVER (PARTITION BY substr(data, 1, 7) ORDER BY data, id) AS abertura, last_value(valor_total) OVER (PARTITION BY substr(data, 1, 7) ORDER BY data, id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS fechamento FROM pedidos WHERE status <> 'Devolvido') ORDER BY mes"
+        },
+        {
+          "name": "Produtos",
+          "sql": "SELECT pr.descricao AS produto, SUM(p.quantidade) AS unidades, SUM(p.valor_total) AS valor, COUNT(*) AS pedidos FROM pedidos p JOIN produtos pr ON pr.id = p.produto_id WHERE p.status <> 'Devolvido' GROUP BY pr.id ORDER BY unidades DESC"
+        },
+        {
+          "name": "Polar",
+          "sql": "SELECT (CAST(substr(p.data, 6, 2) AS INTEGER) - 1) * 30 AS angulo, r.nome AS regiao, p.valor_total FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN regioes r ON r.id = c.regiao_id WHERE p.status <> 'Devolvido' ORDER BY angulo"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "pagina2",
+      "expression": "\"galeria\""
+    },
+    {
+      "name": "pagina3",
+      "expression": "\"galeria\""
+    },
+    {
+      "name": "pagina4",
+      "expression": "\"galeria\""
+    },
+    {
+      "name": "pagina5",
+      "expression": "\"galeria\""
+    },
+    {
+      "name": "pagina6",
+      "expression": "\"galeria\""
+    },
+    {
+      "name": "pagina7",
+      "expression": "\"galeria\""
+    }
+  ],
+  "bands": [
+    {
+      "id": "pagina1",
+      "type": "reportHeader",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_1._colunas_e_54",
+          "type": "label",
+          "text": "1. Colunas e barras",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g01_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Colunas: valor por região e situação (negativos = devoluções)",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "valueTitle": "R$",
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g02_stackedColumn",
+          "type": "chart",
+          "chartType": "stackedColumn",
+          "title": "Colunas empilhadas: trimestre por região",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "dataLabels": true,
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g03_percentColumn",
+          "type": "chart",
+          "chartType": "percentColumn",
+          "title": "Colunas 100%: trimestre por região",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "dataLabels": true,
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g04_bar",
+          "type": "chart",
+          "chartType": "bar",
+          "title": "Barras: valor por produto (rótulos longos)",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g05_stackedBar",
+          "type": "chart",
+          "chartType": "stackedBar",
+          "title": "Barras empilhadas: região por situação",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g06_percentBar",
+          "type": "chart",
+          "chartType": "percentBar",
+          "title": "Barras 100%: região por situação",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "dataLabels": true,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g07_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Colunas estreitas (82 mm): \"Centro-Oeste\" inteiro",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 201.5,
+          "width": 82,
+          "height": 62
+        },
+        {
+          "id": "g08_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Uma categoria (Sul)",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "rowFilter": "Fields.regiao == \"Sul\"",
+          "dataLabels": true,
+          "x": 97,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina2",
+      "type": "groupHeader",
+      "group": "pagina2",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_2._linhas_54",
+          "type": "label",
+          "text": "2. Linhas",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g09_line",
+          "type": "chart",
+          "chartType": "line",
+          "title": "Linha: valor mensal com rótulos",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g10_smoothLine",
+          "type": "chart",
+          "chartType": "smoothLine",
+          "title": "Linha suave: valor mensal por região",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g11_steppedLine",
+          "type": "chart",
+          "chartType": "steppedLine",
+          "title": "Linha em degraus: pedidos por mês",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "quantidade",
+          "aggregate": "count",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g12_lineMarkers",
+          "type": "chart",
+          "chartType": "lineMarkers",
+          "title": "Linha com marcadores: média e máximo",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "avg",
+          "valueCaption": "Média",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": "Máximo"
+            }
+          ],
+          "dataLabels": true,
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g13_line",
+          "type": "chart",
+          "chartType": "line",
+          "title": "14 categorias (semanas)",
+          "dataSource": "Pedidos",
+          "categoryField": "semana",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "rowFilter": "Fields.semana <= \"Semana 14\"",
+          "legend": false,
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g14_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Valor zero: pendentes por região (CO e Sul = 0)",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_pendente",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g15_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Negativos e positivos: diferença para a meta mensal",
+          "dataSource": "Meta",
+          "categoryField": "mes",
+          "valueField": "diferenca",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g16_bar",
+          "type": "chart",
+          "chartType": "bar",
+          "title": "Barras com negativos: diferença para a meta",
+          "dataSource": "Meta",
+          "categoryField": "mes",
+          "valueField": "diferenca",
+          "aggregate": "sum",
+          "legend": false,
+          "x": 97,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina3",
+      "type": "groupHeader",
+      "group": "pagina3",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_3._áreas_54",
+          "type": "label",
+          "text": "3. Áreas",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g17_area",
+          "type": "chart",
+          "chartType": "area",
+          "title": "Área com negativos: diferença para a meta",
+          "dataSource": "Meta",
+          "categoryField": "mes",
+          "valueField": "diferenca",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g18_smoothArea",
+          "type": "chart",
+          "chartType": "smoothArea",
+          "title": "Área suave: valor mensal",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g19_stackedArea",
+          "type": "chart",
+          "chartType": "stackedArea",
+          "title": "Área empilhada: mês por região",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "rowFilter": "Fields.valor_total > 0",
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g20_percentArea",
+          "type": "chart",
+          "chartType": "percentArea",
+          "title": "Área 100%: mês por região",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "rowFilter": "Fields.valor_total > 0",
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g21_area",
+          "type": "chart",
+          "chartType": "area",
+          "title": "Área: uma série, trimestres",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g22_stackedArea",
+          "type": "chart",
+          "chartType": "stackedArea",
+          "title": "Área empilhada com rótulos (trimestre)",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "dataLabels": true,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g23_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Várias séries: média, mínimo e máximo por região",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "avg",
+          "valueCaption": "Média",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "min",
+              "caption": "Mínimo"
+            },
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": "Máximo"
+            }
+          ],
+          "x": 0,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g24_smoothLine",
+          "type": "chart",
+          "chartType": "smoothLine",
+          "title": "Linha suave com rótulos",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 97,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina4",
+      "type": "groupHeader",
+      "group": "pagina4",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_4._pizza_e_r_54",
+          "type": "label",
+          "text": "4. Pizza e rosca: proporções",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g25_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza larga (150 × 62 mm)",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 0,
+          "y": 8,
+          "width": 150,
+          "height": 62
+        },
+        {
+          "id": "g26_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza quadrada",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 0,
+          "y": 72,
+          "width": 62,
+          "height": 62
+        },
+        {
+          "id": "g27_doughnut",
+          "type": "chart",
+          "chartType": "doughnut",
+          "title": "Rosca quadrada",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 66,
+          "y": 72,
+          "width": 62,
+          "height": 62
+        },
+        {
+          "id": "g28_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza estreita",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 132,
+          "y": 72,
+          "width": 40,
+          "height": 62
+        },
+        {
+          "id": "g29_doughnut",
+          "type": "chart",
+          "chartType": "doughnut",
+          "title": "Rosca larga (150 × 62 mm)",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 0,
+          "y": 138,
+          "width": 150,
+          "height": 62
+        },
+        {
+          "id": "g30_doughnut",
+          "type": "chart",
+          "chartType": "doughnut",
+          "title": "Rosca estreita",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 152,
+          "y": 138,
+          "width": 38,
+          "height": 62
+        },
+        {
+          "id": "g31_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza com negativo (devoluções)",
+          "dataSource": "Pedidos",
+          "categoryField": "status",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "x": 0,
+          "y": 202,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g32_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza com 14 fatias",
+          "dataSource": "Pedidos",
+          "categoryField": "semana",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "rowFilter": "Fields.semana <= \"Semana 14\"",
+          "dataLabels": true,
+          "x": 97,
+          "y": 202,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina5",
+      "type": "groupHeader",
+      "group": "pagina5",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_5._formas_54",
+          "type": "label",
+          "text": "5. Formas",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g33_explodedPie",
+          "type": "chart",
+          "chartType": "explodedPie",
+          "title": "Pizza destacada",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "rowFilter": "Fields.valor_total > 0",
+          "dataLabels": true,
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g34_explodedDoughnut",
+          "type": "chart",
+          "chartType": "explodedDoughnut",
+          "title": "Rosca destacada",
+          "dataSource": "Pedidos",
+          "categoryField": "status",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g35_funnel",
+          "type": "chart",
+          "chartType": "funnel",
+          "title": "Funil: pedidos por situação",
+          "dataSource": "Pedidos",
+          "categoryField": "status",
+          "valueField": "quantidade",
+          "aggregate": "count",
+          "dataLabels": true,
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g36_pyramid",
+          "type": "chart",
+          "chartType": "pyramid",
+          "title": "Pirâmide: unidades por região",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g37_pie",
+          "type": "chart",
+          "chartType": "pie",
+          "title": "Pizza com uma categoria",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "rowFilter": "Fields.regiao == \"Sul\"",
+          "dataLabels": true,
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g38_doughnut",
+          "type": "chart",
+          "chartType": "doughnut",
+          "title": "Rosca com fatia zero",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_pendente",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g39_funnel",
+          "type": "chart",
+          "chartType": "funnel",
+          "title": "Funil: 6 produtos por unidades",
+          "dataSource": "Produtos",
+          "categoryField": "produto",
+          "valueField": "unidades",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "x": 0,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g40_pyramid",
+          "type": "chart",
+          "chartType": "pyramid",
+          "title": "Pirâmide com 14 categorias",
+          "dataSource": "Pedidos",
+          "categoryField": "semana",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "rowFilter": "Fields.semana <= \"Semana 14\"",
+          "x": 97,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina6",
+      "type": "groupHeader",
+      "group": "pagina6",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_6._intervalo_54",
+          "type": "label",
+          "text": "6. Intervalo e estatística",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g41_range",
+          "type": "chart",
+          "chartType": "range",
+          "title": "Intervalo: mínimo e máximo mensal",
+          "dataSource": "Pedidos",
+          "categoryField": "mes",
+          "valueField": "valor_total",
+          "aggregate": "min",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "rowFilter": "Fields.valor_total > 0",
+          "legend": false,
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g42_smoothRange",
+          "type": "chart",
+          "chartType": "smoothRange",
+          "title": "Intervalo suave por região",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "min",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "seriesField": "regiao",
+          "rowFilter": "Fields.valor_total > 0",
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g43_rangeColumn",
+          "type": "chart",
+          "chartType": "rangeColumn",
+          "title": "Colunas de intervalo por região",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "min",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g44_rangeBar",
+          "type": "chart",
+          "chartType": "rangeBar",
+          "title": "Barras de intervalo por produto",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "valor_total",
+          "aggregate": "min",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "rowFilter": "Fields.valor_total > 0",
+          "legend": false,
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g45_stock",
+          "type": "chart",
+          "chartType": "stock",
+          "title": "Ações (OHLC): valor por pedido no mês",
+          "dataSource": "Cotacao",
+          "categoryField": "mes",
+          "valueField": "abertura",
+          "aggregate": "max",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            },
+            {
+              "field": "valor_total",
+              "aggregate": "min",
+              "caption": ""
+            },
+            {
+              "field": "fechamento",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "legend": false,
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g46_candlestick",
+          "type": "chart",
+          "chartType": "candlestick",
+          "title": "Candlestick: valor por pedido no mês",
+          "dataSource": "Cotacao",
+          "categoryField": "mes",
+          "valueField": "abertura",
+          "aggregate": "max",
+          "additionalValues": [
+            {
+              "field": "valor_total",
+              "aggregate": "max",
+              "caption": ""
+            },
+            {
+              "field": "valor_total",
+              "aggregate": "min",
+              "caption": ""
+            },
+            {
+              "field": "fechamento",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "legend": false,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g47_errorBar",
+          "type": "chart",
+          "chartType": "errorBar",
+          "title": "Barra de erro: média, mín. e máx. por região",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "avg",
+          "additionalValues": [
+            {
+              "field": "quantidade",
+              "aggregate": "min",
+              "caption": ""
+            },
+            {
+              "field": "quantidade",
+              "aggregate": "max",
+              "caption": ""
+            }
+          ],
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g48_boxPlot",
+          "type": "chart",
+          "chartType": "boxPlot",
+          "title": "Box plot: valor por pedido em cada região",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "rowFilter": "Fields.valor_total > 0",
+          "legend": false,
+          "x": 97,
+          "y": 201.5,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "pagina7",
+      "type": "groupHeader",
+      "group": "pagina7",
+      "height": 266,
+      "pageBreakAfter": true,
+      "elements": [
+        {
+          "id": "titulo_7._dispersão_54",
+          "type": "label",
+          "text": "7. Dispersão e polares",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 7,
+          "style": {
+            "fontSize": 13,
+            "bold": true,
+            "color": "#17365D"
+          }
+        },
+        {
+          "id": "g49_scatter",
+          "type": "chart",
+          "chartType": "scatter",
+          "title": "Dispersão: quantidade × valor por situação",
+          "dataSource": "Pedidos",
+          "categoryField": "quantidade",
+          "valueField": "valor_total",
+          "aggregate": "max",
+          "seriesField": "status",
+          "categoryTitle": "Quantidade",
+          "valueTitle": "Valor (R$)",
+          "x": 0,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g50_bubble",
+          "type": "chart",
+          "chartType": "bubble",
+          "title": "Bolhas: unidades × valor (tamanho = pedidos)",
+          "dataSource": "Produtos",
+          "categoryField": "unidades",
+          "valueField": "valor",
+          "aggregate": "sum",
+          "additionalValues": [
+            {
+              "field": "pedidos",
+              "aggregate": "sum",
+              "caption": ""
+            }
+          ],
+          "seriesField": "produto",
+          "dataLabels": true,
+          "x": 97,
+          "y": 8.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g51_polar",
+          "type": "chart",
+          "chartType": "polar",
+          "title": "Polar: valor por mês (30° por mês)",
+          "dataSource": "Polar",
+          "categoryField": "angulo",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "regiao",
+          "x": 0,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g52_radar",
+          "type": "chart",
+          "chartType": "radar",
+          "title": "Radar: unidades por produto e situação",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "rowFilter": "Fields.quantidade > 0",
+          "x": 97,
+          "y": 72.5,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g53_radar",
+          "type": "chart",
+          "chartType": "radar",
+          "title": "Radar com rótulos (uma série)",
+          "dataSource": "Pedidos",
+          "categoryField": "regiao",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 0,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        },
+        {
+          "id": "g54_scatter",
+          "type": "chart",
+          "chartType": "scatter",
+          "title": "Dispersão com uma série e rótulos",
+          "dataSource": "Produtos",
+          "categoryField": "unidades",
+          "valueField": "valor",
+          "aggregate": "sum",
+          "dataLabels": true,
+          "legend": false,
+          "x": 97,
+          "y": 137.0,
+          "width": 93,
+          "height": 62
+        }
+      ]
+    },
+    {
+      "id": "por_regiao",
+      "type": "detail",
+      "dataSource": "Regioes",
+      "height": 58,
+      "keepTogether": true,
+      "elements": [
+        {
+          "id": "regiao_nome",
+          "type": "expression",
+          "expression": "\"Detail vinculado por linha: \" + Fields.regiao",
+          "x": 0,
+          "y": 0,
+          "width": 190,
+          "height": 6,
+          "style": {
+            "fontSize": 11,
+            "bold": true
+          }
+        },
+        {
+          "id": "g55_column",
+          "type": "chart",
+          "chartType": "column",
+          "title": "Valor por trimestre (Parent.regiao)",
+          "dataSource": "Pedidos",
+          "categoryField": "trimestre",
+          "valueField": "valor_total",
+          "aggregate": "sum",
+          "seriesField": "status",
+          "rowFilter": "Fields.regiao == Parent.regiao",
+          "dataLabels": false,
+          "x": 0,
+          "y": 7,
+          "width": 93,
+          "height": 50
+        },
+        {
+          "id": "g56_doughnut",
+          "type": "chart",
+          "chartType": "doughnut",
+          "title": "Unidades por produto (Parent.regiao)",
+          "dataSource": "Pedidos",
+          "categoryField": "produto",
+          "valueField": "quantidade",
+          "aggregate": "sum",
+          "rowFilter": "Fields.regiao == Parent.regiao && Fields.quantidade > 0",
+          "dataLabels": true,
+          "x": 97,
+          "y": 7,
+          "width": 93,
+          "height": 50
+        }
+      ]
+    }
+  ]
+}
