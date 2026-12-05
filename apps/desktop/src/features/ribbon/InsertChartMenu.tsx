@@ -25,23 +25,23 @@ const THUMBS: Record<ChartType, string> = {
   stackedArea: `<path d="M9 40 30 32 50 36 75 26V46H9Z" ${F}/><path d="M9 40 30 32 50 36 75 26 75 8 50 20 30 14 9 28Z" ${LIGHT}/>`,
   percentArea: `<path d="M9 30 30 22 50 32 75 18V46H9Z" ${F}/><path d="M9 30 30 22 50 32 75 18V5H9Z" ${LIGHT}/>`,
   pie: `<circle cx="42" cy="26" r="20" ${LIGHT}/><path d="M42 26V6a20 20 0 0 1 17 30Z" ${F}/>`,
-  explodedPie: `<path d="M40 28V8a20 20 0 1 0 17 30Z" ${LIGHT}/><path d="M45 24V4a20 20 0 0 1 17 30Z" ${F}/>`,
+  explodedPie: `<path d="M39 28V9a19 19 0 1 0 16.45 28.5Z" ${LIGHT}/><path d="M45 24.5V5.5a19 19 0 0 1 16.45 28.5Z" ${F}/>`,
   doughnut: `<circle cx="42" cy="26" r="16" stroke="currentColor" stroke-width="8" fill="none" opacity=".4"/><path d="M42 10a16 16 0 0 1 14 24" stroke="currentColor" stroke-width="8" fill="none"/>`,
-  explodedDoughnut: `<path d="M40 12a16 16 0 1 0 14 24" stroke="currentColor" stroke-width="8" fill="none" opacity=".4"/><path d="M46 8a16 16 0 0 1 14 24" stroke="currentColor" stroke-width="8" fill="none"/>`,
+  explodedDoughnut: `<path d="M38 13a16 16 0 1 0 13.86 24" stroke="currentColor" stroke-width="8" fill="none" opacity=".4"/><path d="M45 8.5a16 16 0 0 1 13.86 24" stroke="currentColor" stroke-width="8" fill="none"/>`,
   funnel: `<path d="M12 4h60l-9 13H21zm11 16h38l-8 12H31zm10 15h18l-4 13h-10z" ${F}/>`,
   pyramid: `<path d="M42 3 50 16H34z" ${LIGHT}/><path d="M33 19h18l8 12H25z" ${F}/><path d="M23 34h38l9 14H14z" ${LIGHT}/>`,
   range: `<path d="M9 30 30 14 50 20 75 6V22L50 34 30 30 9 42Z" ${LIGHT}/><path d="M9 30 30 14 50 20 75 6M9 42l21-12 20 4 25-12" stroke="currentColor" stroke-width="2" fill="none"/>`,
-  smoothRange: `<path d="M9 30C20 16 26 12 34 16s14 6 22 2 14-10 19-12V22c-6 2-12 12-20 12S40 28 30 30 14 38 9 42Z" ${LIGHT}/>`,
-  rangeColumn: `<path d="M13 38V24h12v14zm21-6V10h12v22zm21 8V18h12v22z" ${F}/>`,
-  rangeBar: `<path d="M14 9h30v9H14zm10 13h46v9H24zm-4 13h28v9H20z" ${F}/>`,
+  smoothRange: `<path d="M9 30C20 16 26 12 34 16s14 6 22 2 14-10 19-12V22C69 24 60 34 55 34S40 28 30 30 14 38 9 42Z" ${LIGHT}/><path d="M9 30C20 16 26 12 34 16s14 6 22 2 14-10 19-12M9 42C14 38 20 32 30 30s20 4 25 4 14-10 20-12" stroke="currentColor" stroke-width="2" fill="none"/>`,
+  rangeColumn: `<path d="M13 34V18h12v16zm21-8V7h12v19zm21 10V15h12v21z" ${F}/><path d="M19 44v-8m21 8V28m21 16v-6" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2" opacity=".6"/>`,
+  rangeBar: `<path d="M24 9h26v9H24zm12 13h34v9H36zm-16 13h28v9H20z" ${F}/><path d="M8 13.5h14m-14 13h26m-26 13h10" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2" opacity=".6"/>`,
   stock: `<path d="M18 8v30M12 16h6m0 14h6M42 14v30M36 36h6m0-16h6M66 6v26M60 26h6m0-14h6" ${S}/>`,
   candlestick: `<path d="M18 8v32M42 12v32M66 4v28" stroke="currentColor" stroke-width="2"/><path d="M13 16h10v14H13zm48-8h10v14H61z" ${F}/><path d="M37 20h10v16H37z" stroke="currentColor" stroke-width="2" fill="none"/>`,
   errorBar: `<path d="M18 12v24M13 12h10M13 36h10M42 6v20M37 6h10M37 26h10M66 18v24M61 18h10M61 42h10" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="24" r="4" ${F}/><circle cx="42" cy="16" r="4" ${F}/><circle cx="66" cy="30" r="4" ${F}/>`,
   boxPlot: `<path d="M24 4v10m0 16v14M18 4h12M18 44h12M58 10v8m0 14v10M52 10h12M52 42h12" stroke="currentColor" stroke-width="2"/><path d="M16 14h16v16H16zm34 4h16v14H50z" ${LIGHT}/><path d="M16 22h16M50 26h16" stroke="currentColor" stroke-width="3"/>`,
   scatter: `<g ${F}><circle cx="14" cy="38" r="3"/><circle cx="24" cy="30" r="3"/><circle cx="32" cy="34" r="3"/><circle cx="42" cy="22" r="3"/><circle cx="52" cy="26" r="3"/><circle cx="62" cy="14" r="3"/><circle cx="72" cy="10" r="3"/></g>`,
   bubble: `<g ${F} opacity=".7"><circle cx="18" cy="34" r="6"/><circle cx="38" cy="22" r="11"/><circle cx="62" cy="14" r="8"/><circle cx="66" cy="38" r="4"/></g>`,
-  polar: `<circle cx="42" cy="26" r="21" stroke="currentColor" opacity=".4" fill="none"/><path d="M42 5v42M21 26h42" stroke="currentColor" opacity=".4"/><path d="m42 12 12 8 6 14-14 4-12-6" ${S}/>`,
-  radar: `<path d="M42 4 63 19 55 45H29L21 19Z" stroke="currentColor" opacity=".4" fill="none"/><path d="M42 10 58 21 50 40H32L28 22Z" ${LIGHT}/><path d="M42 10 58 21 50 40H32L28 22Z" stroke="currentColor" stroke-width="2" fill="none"/>`,
+  polar: `<g stroke="currentColor" fill="none" opacity=".4"><circle cx="42" cy="26" r="21"/><circle cx="42" cy="26" r="11"/><path d="M42 5v42M21 26h42"/></g><path d="M42 13l13 6 7 13-15 9-14-7" stroke="currentColor" stroke-width="2" fill="none"/><g ${F}><circle cx="42" cy="13" r="2.5"/><circle cx="55" cy="19" r="2.5"/><circle cx="62" cy="32" r="2.5"/><circle cx="47" cy="41" r="2.5"/><circle cx="33" cy="34" r="2.5"/></g>`,
+  radar: `<g stroke="currentColor" fill="none" opacity=".4"><path d="M42 4 63 19 55 45H29L21 19Z"/><path d="M42 15.5 52.5 23 48.5 36H35.5L31.5 23Z"/><path d="M42 27V4m0 23 21-8m-21 8 13 18m-13-18-13 18m13-18-21-8"/></g><path d="M42 10 58 21 50 40H32L28 22Z" ${LIGHT}/><path d="M42 10 58 21 50 40H32L28 22Z" stroke="currentColor" stroke-width="2" fill="none"/>`,
 };
 const NO_AXES = new Set<ChartType>([...CHART_FAMILIES.shape, ...CHART_FAMILIES.polar]);
 
@@ -50,6 +50,37 @@ export function ChartThumbnail({ type }: { type: ChartType }) {
     {!NO_AXES.has(type) && <path d="M6 4v42h73" stroke="currentColor" opacity=".45" fill="none" />}
     <g dangerouslySetInnerHTML={{ __html: THUMBS[type] }} />
   </svg>;
+}
+
+/** Largura preferida do popover; encolhe para caber na janela (ver `.chart-gallery`). */
+export const GALLERY_WIDTH = 416;
+const GALLERY_MARGIN = 8;
+
+/** Posição do popover dentro da janela, a partir do botão que o abre. */
+export function galleryPosition(trigger: Pick<DOMRect, 'left' | 'bottom'>, viewport: { width: number; height: number }) {
+  const width = Math.min(GALLERY_WIDTH, viewport.width - 2 * GALLERY_MARGIN);
+  const top = trigger.bottom + 4;
+  return {
+    top,
+    left: Math.max(GALLERY_MARGIN, Math.min(trigger.left, viewport.width - width - GALLERY_MARGIN)),
+    width,
+    maxHeight: Math.max(160, Math.min(viewport.height * 0.8, viewport.height - top - GALLERY_MARGIN)),
+  };
+}
+
+/**
+ * Bloco da galeria. A classe `chart-choice` libera a quebra de linha (a regra global
+ * `button { white-space: nowrap }` vale para o resto da ribbon) e fixa o tamanho do bloco;
+ * o rótulo vai até duas linhas e o nome completo fica em `title` e `aria-label`.
+ */
+export function ChartChoice({ type, label, onPick, onDragStart, onDragEnd }: {
+  type: ChartType; label: string; onPick?: () => void;
+  onDragStart?: (e: React.DragEvent) => void; onDragEnd?: () => void;
+}) {
+  return <button type="button" className="chart-choice" draggable title={label} aria-label={label}
+    data-chart-type={type} onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onPick}>
+    <ChartThumbnail type={type} /><span className="chart-choice-label">{label}</span>
+  </button>;
 }
 
 export function InsertChartMenu({ disabled }: { disabled: boolean }) {
@@ -86,17 +117,18 @@ export function InsertChartMenu({ disabled }: { disabled: boolean }) {
     </button>
     {open && !disabled && rect && createPortal(
       <div ref={panel} role="dialog" aria-label={tr('chart.insert')} className="chart-gallery"
-        style={{ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - 396)) }}>
+        style={galleryPosition(rect, { width: window.innerWidth, height: window.innerHeight })}>
         <strong>{tr('chart.insert')}</strong>
-        {(Object.keys(CHART_FAMILIES) as ChartFamily[]).map(family => <section key={family}>
-          <h5>{tr(`chart.family.${family}`)}</h5>
+        {(Object.keys(CHART_FAMILIES) as ChartFamily[]).map(family => <section key={family} aria-labelledby={`chart-family-${family}`}>
+          <h5 id={`chart-family-${family}`}>{tr(`chart.family.${family}`)}</h5>
           <div className="chart-choices">
-            {CHART_FAMILIES[family].map(type => <button key={type} type="button" draggable title={tr(`chart.${type}`)}
-              onDragStart={e => beginDrag(e, { elementType: 'chart', chartType: type, label: tr(`chart.${type}`) })}
-              onDragEnd={() => { endDrag(); setOpen(false); }}
-              onClick={() => { insertElement('chart', { chartType: type }); setOpen(false); trigger.current?.focus(); }}>
-              <ChartThumbnail type={type} /><span>{tr(`chart.${type}`)}</span>
-            </button>)}
+            {CHART_FAMILIES[family].map(type => {
+              const label = tr(`chart.${type}`);
+              return <ChartChoice key={type} type={type} label={label}
+                onDragStart={e => beginDrag(e, { elementType: 'chart', chartType: type, label })}
+                onDragEnd={() => { endDrag(); setOpen(false); }}
+                onPick={() => { insertElement('chart', { chartType: type }); setOpen(false); trigger.current?.focus(); }} />;
+            })}
           </div>
         </section>)}
       </div>, document.body)}
